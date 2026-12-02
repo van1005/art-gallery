@@ -2,6 +2,8 @@ import streamlit as st
 import streamlit.components.v1 as components
 import json
 import base64
+import urllib.request
+import urllib.parse
 from pathlib import Path
 
 # 1. 頁面全域設定（必須是第一個 Streamlit 指令）
@@ -106,14 +108,21 @@ html { scroll-behavior: smooth; }
 }
 .section-sub { color: var(--gold); font-size: .95rem; margin: 0 0 14px 18px; }
 
-/* ---------- 5. 搜尋框、按鈕 → 網站風格 ---------- */
+/* ---------- 5. 搜尋框、下拉選單、按鈕 → 網站風格 ---------- */
 .stTextInput input {
   background: rgba(255,255,255,.06) !important; color: var(--cream) !important;
   border: 1px solid rgba(185,217,246,.35) !important; border-radius: 30px !important;
   padding: 12px 20px !important; font-size: 1rem !important;
 }
 .stTextInput input:focus { border-color: var(--sky) !important; box-shadow: 0 0 0 3px rgba(185,217,246,.18) !important; }
-.stTextInput label p { color: var(--cream) !important; font-size: .95rem !important; }
+.stTextInput label p, .stSelectbox label p { color: var(--cream) !important; font-size: .95rem !important; }
+
+div[data-baseweb="select"] > div {
+  background-color: rgba(255,255,255,.06) !important;
+  border: 1px solid rgba(185,217,246,.35) !important;
+  border-radius: 20px !important;
+  color: var(--cream) !important;
+}
 
 .stButton > button {
   background: transparent; color: var(--cream);
@@ -181,7 +190,7 @@ h1, h2, h3, h4, [data-testid="stHeading"] h3 {
 .stMarkdown h3, .stTabs [data-baseweb="tab-panel"] h3 { font-size: 1.3rem !important; margin: 1.2rem 0 .6rem !important; }
 .stMarkdown h4 { font-size: 1.12rem !important; color: #B7B082 !important; }
 
-/* ---------- 10. 手機 / 平板版（放在最後，覆蓋上面的設定） ---------- */
+/* ---------- 10. 手機 / 平板版 ---------- */
 @media (max-width: 760px) {
   .block-container { padding: 0 14px 30px 14px !important; }
   .site-nav { padding: 12px 16px; margin: 0 -14px; }
@@ -194,11 +203,9 @@ h1, h2, h3, h4, [data-testid="stHeading"] h3 {
   .site-footer { margin: 40px -14px -30px -14px; padding: 26px 16px; font-size: .8rem; }
   .section-title { font-size: 1.25rem; }
 
-  /* 觸控友善：按鈕夠大、輸入框 16px 避免 iOS 自動放大 */
   .stTextInput input { font-size: 16px !important; }
   .stButton > button { min-height: 46px; }
 
-  /* 名家標籤改成一排三個（只作用在巢狀欄位） */
   [data-testid="stColumn"] [data-testid="stHorizontalBlock"],
   [data-testid="column"] [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: .5rem !important; }
   [data-testid="stColumn"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
@@ -210,7 +217,6 @@ h1, h2, h3, h4, [data-testid="stHeading"] h3 {
   .stTabs [data-baseweb="tab-panel"] p, .stTabs [data-baseweb="tab-panel"] li { font-size: 1.05rem !important; }
   [data-testid="stHeading"] h3 { font-size: 1.2rem !important; }
 
-  /* 遊戲區備援高度：萬一瀏覽器不允許自動調整，也會有足夠空間放控制鍵 */
   iframe[srcdoc] { height: auto !important; aspect-ratio: 3 / 4; }
 }
 """
@@ -245,9 +251,9 @@ def render_hero(in_gallery: bool, artist_count: int, artwork_count: int):
             '<div class="eyebrow">DIGITAL ART MUSEUM</div>'
             '<h1>跨時代全球藝術家作品<br>與生命歷程互動圖譜</h1>'
             '<p>痕跡與靈魂 ｜ 結合像素古典漫遊與多維生命脈絡之開放藝術平台</p>'
-            f'<div class="stats"><div><b>{artist_count}</b><span>位名家</span></div>'
-            f'<div><b>{artwork_count}</b><span>件代表作</span></div>'
-            '<div><b>500+</b><span>年藝術史</span></div></div>'
+            f'<div class="stats"><div><b>{artist_count}</b><span>位館藏名家</span></div>'
+            f'<div><b>{artwork_count}</b><span>件精選真跡</span></div>'
+            '<div><b>∞</b><span>開放百科特展</span></div></div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -264,16 +270,72 @@ def render_footer():
         '<a id="about"></a><div class="site-footer">'
         '<b>ART·MUSEUM 數位美術館</b><br>'
         '電腦：方向鍵 / WASD 移動，走近掛畫按空白鍵 ｜ 手機、平板：點擊地面或使用畫面下方按鈕<br>'
-        '資料來源：Wikipedia、Wikimedia Commons ｜ © 2026 跨時代藝術家互動圖譜'
+        '資料來源：Wikipedia、Art Institute of Chicago、Wikimedia Commons ｜ © 2026 跨時代藝術家互動圖譜'
         '</div>',
         unsafe_allow_html=True,
     )
 
 
 # ============================================================
-# 2. 優先讀取專案內的本地圖片並轉成 Base64，避開跨域阻擋
+# 2. 讀取外部 JSON 資料庫 + 維基百科即時 API 動態補齊
 # ============================================================
 ROOT_DIR = Path(__file__).resolve().parent
+
+
+@st.cache_data
+def load_artists_database():
+    json_path = ROOT_DIR / "artists.json"
+    if json_path.exists():
+        try:
+            with open(json_path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {}
+
+
+@st.cache_data(ttl=3600)
+def fetch_wikipedia_artist(query_name):
+    """當搜尋的藝術家不在 artists.json 內時，自動呼叫維基百科 API 即時建立專屬展廳"""
+    try:
+        encoded = urllib.parse.quote(query_name)
+        api_url = f"https://zh.wikipedia.org/api/rest_v1/page/summary/{encoded}"
+        req = urllib.request.Request(api_url, headers={'User-Agent': 'ArtGalleryApp/1.0'})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if data.get("type") == "standard":
+                img_url = data.get("originalimage", {}).get("source") or data.get("thumbnail", {}).get("source", "")
+                extract_text = data.get("extract", "暫無詳細介紹。")
+                desc_short = data.get("description", "全球藝術家特展")
+                page_url = data.get("content_urls", {}).get("desktop", {}).get("page", "https://zh.wikipedia.org")
+                title_str = data.get("title", query_name)
+
+                artworks = []
+                if img_url:
+                    artworks.append({
+                        "name": f"《{title_str} 代表典藏》",
+                        "keywords": [],
+                        "desc": desc_short,
+                        "url": img_url
+                    })
+                return {
+                    "matched_name": title_str,
+                    "title": title_str,
+                    "period": "全球藝術史典藏",
+                    "movement": "開放百科特展",
+                    "category": desc_short,
+                    "identity": f"開放文化特展 ｜ {desc_short}",
+                    "icon": "🏛️",
+                    "quote": f"「探索 {title_str} 的藝術軌跡與時代印記。」",
+                    "artworks": artworks,
+                    "extract": f"### 📌 藝術家生平與概覽\n\n{extract_text}",
+                    "representative": f"* 收錄於維基百科開放文化典藏節點（{desc_short}）。",
+                    "link": page_url
+                }
+    except Exception:
+        pass
+    return None
+
 
 def resolve_artwork_image(keywords, fallback_url):
     try:
@@ -291,206 +353,77 @@ def resolve_artwork_image(keywords, fallback_url):
         pass
     return fallback_url
 
-# 3. 藝術家資料庫
-ARTISTS_DATABASE = {
-    "莫內": {
-        "title": "克勞德·莫內 (Claude Monet)",
-        "period": "印象派奠基人 (1840–1926)",
-        "category": "油畫 / 外光派印象主義",
-        "identity": "印象派之父 ｜ 追逐光影與剎那時間的色彩魔法師",
-        "color": "#AA5D4C", "frame": "#547791", "icon": "🌸",
-        "quote": "「世上沒有固定不變的色彩，只有特定瞬間的光線折射。」",
-        "artworks": [
-            {
-                "name": "《印象·日出》 (Impression, Sunrise, 1872)",
-                "keywords": ["impressi", "日出", "sunrise"],
-                "desc": "印象派定名之作。以勒阿弗爾港口的迷濛晨霧與橙紅旭日，徹底打破學院派精細勾勒的傳統，開啟現代視覺革命。",
-                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Monet_-_Impression%2C_Sunrise.jpg/640px-Monet_-_Impression%2C_Sunrise.jpg"
-            },
-            {
-                "name": "《阿讓特伊雪景》 (Snow at Argenteuil, 1875)",
-                "keywords": ["argente", "snow", "雪景"],
-                "desc": "外光派代表名作。莫內以敏銳的色彩直覺捕捉冬天積雪上的微藍冷光與夕陽暖調，呈現出空氣中流動的真實溫度。",
-                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Monet_Snow_at_Argenteuil.jpg/640px-Monet_Snow_at_Argenteuil.jpg"
-            }
-        ],
-        "extract": (
-            "### 📌 外光寫生革命與印象派誕生\n\n"
-            "莫內出生於巴黎，自幼展露過人素描天賦，後師從尤金·布丹走出畫室，進入戶外大自然從事「外光寫生（En plein air）」。1874年，莫內與雷諾瓦等人舉辦獨立展覽，展出其名作《印象·日出》，遭受保守藝評家嘲諷，這群革新者反而自豪地以「印象派」為名，正式掀起近代美術史最偉大的視覺革命。\n\n"
-            "### 🎨 光影的瞬間性與連作系列\n\n"
-            "莫內突破了傳統繪畫以物體固有色上色的慣例，改用短促碎裂的純色筆觸直接並列在畫布上，讓色彩在觀者眼中自然融合；晚年打造睡蓮水上花園，即使飽受眼疾之苦，依然憑藉純粹色彩直覺創作超大尺幅壁畫，直接啟蒙後世抽象表現主義。"
-        ),
-        "representative": (
-            "* **《印象·日出》 (1872)**：印象派定名之作，捕捉晨霧與光影瞬間。\n\n"
-            "* **《阿讓特伊雪景》 (1875)**：外光雪景經典，呈現藍紫光影與冷冽氛圍。\n\n"
-            "* **《睡蓮》系列 (1897–1926)**：長達三十餘年對吉維尼池塘的極致凝視。"
-        ),
-        "link": "https://zh.wikipedia.org/wiki/克洛德·莫奈"
-    },
-    "米開朗基羅": {
-        "title": "米開朗基羅 (Michelangelo Buonarroti)",
-        "period": "文藝復興全盛期 (1475–1564)",
-        "category": "大理石雕塑 / 濕壁畫 / 建築設計",
-        "identity": "文藝復興三傑 ｜ 西方雕塑史的不朽神聖巨匠",
-        "color": "#AA5D4C", "frame": "#547791", "icon": "🗿",
-        "quote": "「我看見天使在巨石裡，我雕刻直到使他重獲自由。」",
-        "artworks": [
-            {
-                "name": "《大衛像》 (David, 1501–1504)",
-                "keywords": ["大衛", "david"],
-                "desc": "文藝復興雕塑的巔峰代表作，高達5公尺，精準捕捉迎戰巨人歌利亞前蓄勢待發的堅定眼神與肌肉張力。",
-                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Michelangelo%27s_David_-_right_view_2.jpg/640px-Michelangelo%27s_David_-_right_view_2.jpg"
-            },
-            {
-                "name": "《聖殤》 (Pietà, 1498–1499)",
-                "keywords": ["聖殤", "pieta", "5450"],
-                "desc": "聖伯多祿大殿鎮館之寶，以極致優雅的大理石褶皺展現聖母哀悼耶穌基督的靜謐與悲憫。",
-                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Michelangelo%27s_Pieta_5450_cropncleaned.jpg/640px-Michelangelo%27s_Pieta_5450_cropncleaned.jpg"
-            },
-            {
-                "name": "《創世紀：創造亞當》 (1508–1512)",
-                "keywords": ["亞當", "adan", "creacion", "adam"],
-                "desc": "西斯汀禮拜堂天頂壁畫核心，上帝與亞當即將觸碰的食指成為西方文明最具象徵性的構圖。",
-                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg/640px-Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg"
-            }
-        ],
-        "extract": (
-            "### 📌 雕刻家的靈魂與對石材的虔誠\n\n"
-            "米開朗基羅出生於卡普雷塞，深受佛羅倫斯美第奇家族的人文主義薰陶。他畢生自視為「純粹的雕刻家」，認為雕刻的真諦不是塑造形體，而是將隱藏並禁錮在沉重冷硬大理石中的靈魂釋放出來。他對人體結構與肌肉張力的掌握達到神聖無比的高度。\n\n"
-            "### 🗿 雄渾震撼的英雄人體美學\n\n"
-            "米開朗基羅的作品充滿了強大的男性力量美感與緊繃的內在張力（Terribilità）。在教皇朱利奧二世的委託下，他歷時四年仰頭在西斯汀禮拜堂天頂獨力創作出宏偉的《創世紀》濕壁畫，將神性創生與人類痛苦抗爭的龐大場面展現得淋漓盡致；其晚年設計的聖伯多祿大殿圓頂更奠定歐洲巴洛克與古典建築的典範。"
-        ),
-        "representative": (
-            "* **《大衛像》 (David, 1501–1504)**：文藝復興雕塑的絕對代表作，捕捉少年英雄堅定無畏的眼神。\n\n"
-            "* **《聖殤》 (Pietà, 1498–1499)**：大理石雕塑的至高典範，展現超越世俗痛苦的神聖寧靜。\n\n"
-            "* **《創世紀：創造亞當》 (1508–1512)**：神人指尖相碰瞬間傳遞生命的永恆經典。"
-        ),
-        "link": "https://zh.wikipedia.org/wiki/米开朗基罗"
-    },
-    "梵谷": {
-        "title": "文森·梵谷 (Vincent van Gogh)",
-        "period": "後印象派 (1853–1890)",
-        "category": "油畫 / 後印象派表現主義",
-        "identity": "現代表現主義先驅 ｜ 燃燒靈魂的悲劇巨匠",
-        "color": "#AA5D4C", "frame": "#547791", "icon": "🌌",
-        "quote": "「我夢想著繪畫，然後我畫下了我的夢想。」",
-        "artworks": [
-            {
-                "name": "《星夜》 (The Starry Night, 1889)",
-                "keywords": ["星夜", "vangogh", "gogh", "starry"],
-                "desc": "紐約現代藝術博物館藏，以旋渦天體、柏樹與靜謐小鎮展現深層的精神掙扎與超凡想像。",
-                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/640px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg"
-            }
-        ],
-        "extract": (
-            "### 📌 坎坷生平與創作狂熱\n\n"
-            "梵谷一生飽受精神疾病與孤獨折磨，但在其生命的最後十年間，以驚人的創作狂熱完成兩千餘幅作品。\n\n"
-            "### 🎨 厚塗旋渦與情感表現\n\n"
-            "梵谷完全顛覆了傳統寫實色彩的用法，大膽採用鮮烈的高彩度原色與厚塗技法（Impasto），開啟了20世紀現代表現主義的大門。"
-        ),
-        "representative": (
-            "* **《星夜》 (1889)**：超凡旋渦星雲與生命探索。\n\n"
-            "* **《向日葵》系列 (1888–1889)**：金黃色調歌頌陽光與生命力。"
-        ),
-        "link": "https://zh.wikipedia.org/wiki/文森特·梵高"
-    },
-    "達文西": {
-        "title": "李奧納多·達文西 (Leonardo da Vinci)",
-        "period": "文藝復興全盛期 (1452–1519)",
-        "category": "油畫 / 跨學科手稿 / 解剖研究",
-        "identity": "文藝復興三傑 ｜ 人類史上最偉大的全才博學大師",
-        "color": "#AA5D4C", "frame": "#547791", "icon": "🖼️",
-        "quote": "「簡約是細膩的極致。觀察是唯一的智慧泉源。」",
-        "artworks": [
-            {
-                "name": "《蒙娜麗莎》 (Mona Lisa, 約1503–1519)",
-                "keywords": ["蒙娜麗莎", "davinci", "mona", "lisa"],
-                "desc": "羅浮宮鎮館之寶，以劃時代的暈塗法與神秘微笑聞名全球。",
-                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/640px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg"
-            }
-        ],
-        "extract": (
-            "### 📌 托斯卡尼的私生子與全方位的求知狂熱\n\n"
-            "達文西跨越解剖學、工程學、流體力學、光學與建築，被譽為人類史上最博學全才。\n\n"
-            "### 🎨 革命性技法：暈塗法與空氣透視\n\n"
-            "發明微透明層次暈塗消除硬邊輪廓，以漸層模糊描摹遠方山巒，創造震撼的立體深度。"
-        ),
-        "representative": (
-            "* **《蒙娜麗莎》 (約1503–1519)**：暈塗法的巔峰之作。\n\n"
-            "* **《最後的晚餐》 (1495–1498)**：嚴格單點透視與瞬間戲劇張力。"
-        ),
-        "link": "https://zh.wikipedia.org/wiki/列奥纳多·达·芬奇"
-    },
-    "畢卡索": {
-        "title": "巴勃羅·畢卡索 (Pablo Picasso)",
-        "period": "現代立體派 (1881–1973)",
-        "category": "油畫 / 拼貼 / 雕塑 / 現代主義",
-        "identity": "立體主義創始人 ｜ 20世紀現代藝術最多產的天才巨擘",
-        "color": "#AA5D4C", "frame": "#547791", "icon": "🧩",
-        "quote": "「每個孩子都是藝術家，問題在於長大後如何保持。」",
-        "artworks": [
-            {
-                "name": "《格爾尼卡》 (Guernica, 1937)",
-                "keywords": ["格爾尼卡", "picasso", "guernica"],
-                "desc": "黑白灰純色調鋪陳的史詩級反戰名作，描繪西班牙內戰平民慘遭轟炸的巨大悲鳴。",
-                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Guernica_reproduction_at_the_UN.jpg/640px-Guernica_reproduction_at_the_UN.jpg"
-            }
-        ],
-        "extract": (
-            "### 📌 神童早慧與風格變奏\n\n"
-            "徹底打破自文藝復興以來的單點透視，將物體解構、旋轉並置在同一畫布上。\n\n"
-            "### 🕊️ 人文關懷與永恆傳奇\n\n"
-            "以強烈的反戰精神創作《格爾尼卡》，展現藝術家作為時代良心的力量。"
-        ),
-        "representative": (
-            "* **《格爾尼卡》 (1937)**：反戰立體主義史詩。\n\n"
-            "* **《亞維農的少女》 (1907)**：立體主義開山之作。"
-        ),
-        "link": "https://zh.wikipedia.org/wiki/巴勃罗·毕加索"
-    }
-}
 
-# 4. 狀態管理
+ARTISTS_DATABASE = load_artists_database()
+
+# ============================================================
+# 3. 狀態管理
+# ============================================================
 if "current_artist" not in st.session_state:
     st.session_state.current_artist = ""
+
 
 def select_artist(name):
     st.session_state.current_artist = name
 
+
 def reset_to_lobby():
     st.session_state.current_artist = ""
 
-# 5. 網站外觀：樣式、導覽列、主視覺
+
+# ============================================================
+# 4. 網站外觀：樣式、導覽列、主視覺
+# ============================================================
 inject_web_style()
 render_navbar()
 render_hero(
     in_gallery=bool(st.session_state.current_artist.strip()),
     artist_count=len(ARTISTS_DATABASE),
-    artwork_count=sum(len(d["artworks"]) for d in ARTISTS_DATABASE.values()),
+    artwork_count=sum(len(d.get("artworks", [])) for d in ARTISTS_DATABASE.values()),
 )
 
-# 6. 搜尋與標籤區
-section_title("探索名家", "輸入姓名，或點選標籤直接進入專屬展廳", anchor="search")
+# ============================================================
+# 5. 搜尋、流派篩選與精選標籤區（支援百位以上不爆版）
+# ============================================================
+section_title("探索名家", "支援百位名家檢索、流派分類，或直接輸入任意藝術家自動策展", anchor="search")
 
-col_search, col_tags = st.columns([2, 3])
+col_search, col_filter, col_tags = st.columns([2, 1.6, 2.4])
 
 with col_search:
     user_input = st.text_input(
-        "🔍 搜尋藝術家：",
+        "🔍 搜尋藝術家（支持任意中外藝術家）：",
         value=st.session_state.current_artist,
-        placeholder="請輸入藝術家姓名（例如：莫內、米開朗基羅、達文西、梵谷...）"
+        placeholder="輸入姓名（如：莫內、拉斐爾、林布蘭、草間彌生...）"
     )
     if user_input != st.session_state.current_artist:
         st.session_state.current_artist = user_input
         st.rerun()
 
+with col_filter:
+    movements = ["全部流派"] + sorted(list({d.get("movement", "其他") for d in ARTISTS_DATABASE.values()}))
+    selected_movement = st.selectbox("🎨 依藝術流派瀏覽：", movements)
+
+    filtered_names = [
+        name for name, d in ARTISTS_DATABASE.items()
+        if selected_movement == "全部流派" or d.get("movement") == selected_movement
+    ]
+    chosen_from_list = st.selectbox(
+        f"📜 館藏名錄（共 {len(filtered_names)} 位）：",
+        ["-- 請選擇藝術家 --"] + filtered_names
+    )
+    if chosen_from_list != "-- 請選擇藝術家 --" and chosen_from_list != st.session_state.current_artist:
+        select_artist(chosen_from_list)
+        st.rerun()
+
 with col_tags:
-    st.write("✨ **點選名家直接開啟專屬展廳：**")
-    tag_cols = st.columns(len(ARTISTS_DATABASE))
-    for i, name in enumerate(ARTISTS_DATABASE.keys()):
-        if tag_cols[i].button(name, key=f"tag_btn_{name}", use_container_width=True):
-            select_artist(name)
-            st.rerun()
+    st.write("✨ **鎮館推薦名家：**")
+    featured_names = list(ARTISTS_DATABASE.keys())[:5]
+    if featured_names:
+        tag_cols = st.columns(len(featured_names))
+        for i, name in enumerate(featured_names):
+            if tag_cols[i].button(name, key=f"tag_btn_{name}", use_container_width=True):
+                select_artist(name)
+                st.rerun()
     if st.session_state.current_artist:
         if st.button("🚪 返回接待大廳", key="leave_btn"):
             reset_to_lobby()
@@ -498,15 +431,22 @@ with col_tags:
 
 st.markdown("---")
 
-# 7. 比對藝術家
+# ============================================================
+# 6. 比對藝術家（優先查本地 JSON -> 找不到則即時呼叫維基 API）
+# ============================================================
 current_query = st.session_state.current_artist.strip()
-
 target_artist_data = None
-for name, d in ARTISTS_DATABASE.items():
-    if current_query and (current_query.lower() in name.lower() or current_query.lower() in d["title"].lower()):
-        target_artist_data = d.copy()
-        target_artist_data["matched_name"] = name
-        break
+
+if current_query:
+    for name, d in ARTISTS_DATABASE.items():
+        if current_query.lower() in name.lower() or current_query.lower() in d.get("title", "").lower():
+            target_artist_data = d.copy()
+            target_artist_data["matched_name"] = name
+            break
+
+    if not target_artist_data:
+        with st.spinner(f"正在為【{current_query}】調閱全球開放藝術典藏..."):
+            target_artist_data = fetch_wikipedia_artist(current_query)
 
 if target_artist_data:
     processed_artworks = []
@@ -516,15 +456,16 @@ if target_artist_data:
         processed_artworks.append(art_copy)
     target_artist_data["artworks"] = processed_artworks
 
-# 有輸入但查無此人時，留在大廳並提示
 is_in_gallery = target_artist_data is not None
 if current_query and not is_in_gallery:
-    st.warning(f"館內暫無「{current_query}」的專屬展廳，請試試上方的名家標籤。")
+    st.warning(f"館內與開放百科暫無「{current_query}」的明確條目，請嘗試輸入完整中文譯名（如：文森·梵谷、林布蘭、拉斐爾）。")
 
 exhibit_json = json.dumps(target_artist_data, ensure_ascii=False) if target_artist_data else "{}"
 mode_str = "gallery" if is_in_gallery else "lobby"
 
-# 8. 擬真展廳遊戲（響應式：電腦、平板、手機皆可操作）
+# ============================================================
+# 7. 擬真展廳遊戲（響應式：電腦、平板、手機皆可操作）
+# ============================================================
 PIXEL_GAME_HTML = """
 <!DOCTYPE html>
 <html>
@@ -554,7 +495,6 @@ PIXEL_GAME_HTML = """
     @keyframes bounce { from { margin-top:0; } to { margin-top:-6px; } }
     @keyframes pop { from { opacity:0; transform:translate(-50%,-46%) scale(.94); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
 
-    /* 觸控控制鍵（手機、平板自動顯示） */
     #controls { position:absolute; left:0; right:0; display:none; justify-content:space-between; align-items:center;
                 padding:0 20px; box-sizing:border-box; touch-action:none; }
     #dpad { display:grid; grid-template-columns:repeat(3,46px); grid-template-rows:repeat(3,46px); gap:3px; }
@@ -567,7 +507,6 @@ PIXEL_GAME_HTML = """
            background:radial-gradient(circle at 35% 30%,#d98a74,#AA5D4C); box-shadow:0 6px 16px rgba(0,0,0,.5); }
     #act:active { transform:scale(.94); }
 
-    /* 作品視窗：不隨畫面縮放，手機上也維持清楚大小 */
     #rpg-modal { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
                  width:min(570px, calc(100vw - 16px)); max-height:calc(100vh - 12px); overflow:auto;
                  box-sizing:border-box; background:linear-gradient(145deg,rgba(47,62,74,.98),rgba(27,38,48,.98));
@@ -664,7 +603,6 @@ const player = { x: 330, y: mode === 'gallery' ? 440 : 400, speed: 3.2, dir: 'up
 const keys = {};
 let target = null, nearIdx = -1, isModalOpen = false, pendingOpen = -1;
 
-/* ---------- 響應式版面：依 iframe 寬度縮放，觸控裝置顯示控制鍵 ---------- */
 const isTouch = (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
 let S = 1, K = 1, lastH = 0;
 function layout() {
@@ -692,7 +630,6 @@ function layout() {
 window.addEventListener('resize', layout);
 layout();
 
-/* ---------- 小工具 ---------- */
 function rr(x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
   ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
@@ -707,7 +644,6 @@ function ell(x, y, rx, ry, color) {
 function P(y, bx) { return 330 + (bx - 330) * (y - VPY) / (H - VPY); }
 function hash(n) { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); }
 
-/* ---------- 牆面 ---------- */
 function drawWall() {
   ctx.fillStyle = lg(0, 0, 0, WALL, [[0, T.wallTop], [1, T.wallBot]]); ctx.fillRect(0, 0, W, WALL);
   ctx.fillStyle = 'rgba(255,255,255,.035)';
@@ -721,7 +657,6 @@ function drawWall() {
   ctx.fillStyle = lg(0, 180, 0, 190, [[0, '#10181f'], [1, '#222f3a']]); ctx.fillRect(0, 180, W, 10);
 }
 
-/* ---------- 地板 ---------- */
 function quad(y1, y2, bx1, bx2, fill) {
   ctx.beginPath(); ctx.moveTo(P(y1, bx1), y1); ctx.lineTo(P(y1, bx2), y1);
   ctx.lineTo(P(y2, bx2), y2); ctx.lineTo(P(y2, bx1), y2); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
@@ -757,7 +692,6 @@ function drawRug() {
   });
 }
 
-/* ---------- 擺設 ---------- */
 function column(cx) {
   const w = 40, top = 26, bot = 186;
   ell(cx + 8, bot + 10, 36, 8, 'rgba(0,0,0,.3)');
@@ -869,7 +803,6 @@ function chandelier(t) {
   ell(330, 72, 5, 6, '#e0bf6c');
 }
 
-/* ---------- 紳士 ---------- */
 function drawPlayer() {
   const s = (0.7 + 0.4 * (player.y - 215) / (H - 215)) * 1.2;
   const sw = player.moving ? Math.sin(player.walkFrame) : 0;
@@ -892,7 +825,6 @@ function drawPlayer() {
   ctx.restore();
 }
 
-/* ---------- 灰塵光點、暗角、底部標示 ---------- */
 const dust = Array.from({ length: 30 }, (_, i) => ({ x: hash(i) * W, y: hash(i + 50) * 400, v: 0.1 + hash(i + 9) * 0.25, r: 0.8 + hash(i + 3) * 1.4 }));
 function drawDust() {
   dust.forEach(d => { d.y += d.v * 0.3; d.x += Math.sin((d.y + d.r * 50) / 40) * 0.15; if (d.y > 480) d.y = 20;
@@ -912,7 +844,6 @@ function hud(text) {
   ctx.fillText(text, 330, 508 - h / 2 + 0.5);
 }
 
-/* ---------- 互動 ---------- */
 function showArt(i) {
   const a = arts[i];
   document.getElementById('modal-img').src = a.final_src;
@@ -942,7 +873,6 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
-/* 螢幕方向鍵與鑑賞鍵（觸控） */
 [['b-up', 'arrowup'], ['b-down', 'arrowdown'], ['b-left', 'arrowleft'], ['b-right', 'arrowright']].forEach(p => {
   const el = document.getElementById(p[0]);
   const on = e => { e.preventDefault(); keys[p[1]] = true; el.classList.add('on'); };
@@ -952,7 +882,6 @@ window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 });
 document.getElementById('act').addEventListener('pointerdown', e => { e.preventDefault(); doAction(); });
 
-/* 點擊 / 觸控：點地面走過去；點掛畫則走到畫前並自動開啟 */
 box.addEventListener('pointerdown', e => {
   window.focus(); document.body.focus();
   const r = canvas.getBoundingClientRect();
@@ -1029,7 +958,9 @@ game_html = (PIXEL_GAME_HTML
              .replace("__MODE__", mode_str)
              .replace("__ARTIST__", exhibit_json))
 
-# 9. 主內容：左遊戲、右資訊
+# ============================================================
+# 8. 主內容：左遊戲、右資訊
+# ============================================================
 section_title("展廳漫遊", "電腦用方向鍵 / WASD，手機與平板可點擊地面或使用下方按鈕", anchor="gallery")
 
 col_game, col_info = st.columns([3, 2], gap="large")
@@ -1081,11 +1012,11 @@ with col_info:
 本館典藏文藝復興、印象派至現代主義之劃時代藝術大師與雕塑家。
 
 #### 🎫 參觀動線說明：
-1. **領取展覽門票**：請於上方 **「搜尋藝術家」** 輸入人名，或直接點選 **「熱門名家標籤」**。
+1. **領取展覽門票**：請於上方 **「搜尋藝術家」** 輸入人名，或直接點選 **「熱門名家標籤」** 或流派名錄。
 2. **啟程漫遊專屬展廳**：領取門票後，左側畫面將開啟該藝術家的**專屬展廳**，牆上掛滿他的代表作！
 3. **深度互動鑑賞**：走近掛畫並按下 **【空白鍵】**（手機、平板可直接點選掛畫或按「鑑賞」鍵），即可放大鑑賞作品並同步解鎖其生平脈絡。
 """)
-        st.info("💡 試著點擊上方標籤「**米開朗基羅**」、「**莫內**」或「**梵谷**」，立即開啟專屬展廳！")
+        st.info("💡 試著在搜尋欄輸入任何未收錄的藝術家（如：**拉斐爾**、**林布蘭**、**草間彌生**），系統也會即時為您開啟專屬特展！")
 
-# 10. 頁尾
+# 9. 頁尾
 render_footer()
