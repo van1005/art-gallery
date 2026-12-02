@@ -252,7 +252,7 @@ def render_hero(in_gallery: bool, artist_count: int, artwork_count: int):
             '<h1>跨時代全球藝術家作品<br>與生命歷程互動圖譜</h1>'
             '<p>痕跡與靈魂 ｜ 結合像素古典漫遊與多維生命脈絡之開放藝術平台</p>'
             f'<div class="stats"><div><b>{artist_count}</b><span>位館藏名家</span></div>'
-            f'<div><b>{artwork_count}</b><span>件精選真跡</span></div>'
+            f'<div><b>{artwork_count}+</b><span>件典藏真跡</span></div>'
             '<div><b>∞</b><span>開放百科特展</span></div></div>'
             '</div>',
             unsafe_allow_html=True,
@@ -270,14 +270,14 @@ def render_footer():
         '<a id="about"></a><div class="site-footer">'
         '<b>ART·MUSEUM 數位美術館</b><br>'
         '電腦：方向鍵 / WASD 移動，走近掛畫按空白鍵 ｜ 手機、平板：點擊地面或使用畫面下方按鈕<br>'
-        '資料來源：Wikipedia、Art Institute of Chicago、Wikimedia Commons ｜ © 2026 跨時代藝術家互動圖譜'
+        '資料來源：Wikipedia (zh-TW)、Art Institute of Chicago、Wikimedia Commons ｜ © 2026 跨時代藝術家互動圖譜'
         '</div>',
         unsafe_allow_html=True,
     )
 
 
 # ============================================================
-# 2. 讀取外部 JSON 資料庫 + 內建 110 位台灣譯名藝術家 + 繁體中文維基 API
+# 2. 讀取外部 JSON + 內建 110 位台灣譯名藝術家 + 正體中文維基 API
 # ============================================================
 ROOT_DIR = Path(__file__).resolve().parent
 
@@ -418,9 +418,132 @@ BUILTIN_100_ARTISTS = {
     "黃土水": ("黃土水", "浮世繪與東方經典", "🐃"),
 }
 
+# 預設 5 大核心典藏名家（防止尚未建立 artists.json 時也能正常運作）
+DEFAULT_FEATURED_ARTISTS = {
+    "莫內": {
+        "title": "克勞德·莫內 (Claude Monet)",
+        "period": "印象派奠基人 (1840–1926)",
+        "movement": "印象派",
+        "category": "油畫 / 外光派印象主義",
+        "identity": "印象派之父 ｜ 追逐光影與剎那時間的色彩魔法師",
+        "icon": "🌸",
+        "quote": "「世上沒有固定不變的色彩，只有特定瞬間的光線折射。」",
+        "artworks": [
+            {
+                "name": "《印象·日出》 (Impression, Sunrise, 1872)",
+                "keywords": ["impressi", "日出", "sunrise"],
+                "desc": "印象派定名之作。以勒阿弗爾港口的迷濛晨霧與橙紅旭日，徹底打破學院派精細勾勒的傳統，開啟現代視覺革命。",
+                "url": "https://www.artic.edu/iiif/2/3c27b499-af56-f0d5-93b5-a7f2f1ad5813/full/843,/0/default.jpg"
+            },
+            {
+                "name": "《阿讓特伊雪景》 (Snow at Argenteuil, 1875)",
+                "keywords": ["argente", "snow", "雪景"],
+                "desc": "外光派代表名作。莫內以敏銳的色彩直覺捕捉冬天積雪上的微藍冷光與夕陽暖調，呈現出空氣中流動的真實溫度。",
+                "url": "https://www.artic.edu/iiif/2/25c31d8d-21a4-9ea1-1d73-6a2eca4dda7e/full/843,/0/default.jpg"
+            }
+        ],
+        "extract": "### 📌 外光寫生革命與印象派誕生\n\n莫內出生於巴黎，自幼展露過人素描天賦，後師從尤金·布丹走出畫室，進入戶外大自然從事「外光寫生（En plein air）」。1874年，莫內與雷諾瓦等人舉辦獨立展覽，展出其名作《印象·日出》，遭受保守藝評家嘲諷，這群革新者反而自豪地以「印象派」為名，正式掀起近代美術史最偉大的視覺革命。\n\n### 🎨 光影的瞬間性與連作系列\n\n莫內突破了傳統繪畫以物體固有色上色的慣例，改用短促碎裂的純色筆觸直接並列在畫布上，讓色彩在觀者眼中自然融合；晚年打造睡蓮水上花園，即使飽受眼疾之苦，依然憑藉純粹色彩直覺創作超大尺幅壁畫，直接啟蒙後世抽象表現主義。",
+        "representative": "* **《印象·日出》 (1872)**：印象派定名之作，捕捉晨霧與光影瞬間。\n\n* **《阿讓特伊雪景》 (1875)**：外光雪景經典，呈現藍紫光影與冷冽氛圍。\n\n* **《睡蓮》系列 (1897–1926)**：長達三十餘年對吉維尼池塘的極致凝視。",
+        "link": "https://zh.wikipedia.org/zh-tw/克洛德·莫內"
+    },
+    "米開朗基羅": {
+        "title": "米開朗基羅 (Michelangelo Buonarroti)",
+        "period": "文藝復興全盛期 (1475–1564)",
+        "movement": "文藝復興",
+        "category": "大理石雕塑 / 濕壁畫 / 建築設計",
+        "identity": "文藝復興三傑 ｜ 西方雕塑史的不朽神聖巨匠",
+        "icon": "🗿",
+        "quote": "「我看見天使在巨石裡，我雕刻直到使他重獲自由。」",
+        "artworks": [
+            {
+                "name": "《大衛像》 (David, 1501–1504)",
+                "keywords": ["大衛", "david"],
+                "desc": "文藝復興雕塑的巔峰代表作，高達5公尺，精準捕捉迎戰巨人歌利亞前蓄勢待發的堅定眼神與肌肉張力。",
+                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Michelangelo%27s_David_-_right_view_2.jpg/640px-Michelangelo%27s_David_-_right_view_2.jpg"
+            },
+            {
+                "name": "《聖殤》 (Pietà, 1498–1499)",
+                "keywords": ["聖殤", "pieta", "5450"],
+                "desc": "聖伯多祿大殿鎮館之寶，以極致優雅的大理石褶皺展現聖母哀悼耶穌基督的靜謐與悲憫。",
+                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Michelangelo%27s_Pieta_5450_cropncleaned.jpg/640px-Michelangelo%27s_Pieta_5450_cropncleaned.jpg"
+            },
+            {
+                "name": "《創世紀：創造亞當》 (1508–1512)",
+                "keywords": ["亞當", "adan", "creacion", "adam"],
+                "desc": "西斯汀禮拜堂天頂壁畫核心，上帝與亞當即將觸碰的食指成為西方文明最具象徵性的構圖。",
+                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg/640px-Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg"
+            }
+        ],
+        "extract": "### 📌 雕刻家的靈魂與對石材的虔誠\n\n米開朗基羅出生於卡普雷塞，深受佛羅倫斯美第奇家族的人文主義薰陶。他畢生自視為「純粹的雕刻家」，認為雕刻的真諦不是塑造形體，而是將隱藏並禁錮在沉重冷硬大理石中的靈魂釋放出來。他對人體結構與肌肉張力的掌握達到神聖無比的高度。\n\n### 🗿 雄渾震撼的英雄人體美學\n\n米開朗基羅的作品充滿了強大的男性力量美感與緊繃的內在張力（Terribilità）。在教皇朱利奧二世的委託下，他歷時四年仰頭在西斯汀禮拜堂天頂獨力創作出宏偉的《創世紀》濕壁畫，將神性創生與人類痛苦抗爭的龐大場面展現得淋漓盡致；其晚年設計的聖伯多祿大殿圓頂更奠定歐洲巴洛克與古典建築的典範。",
+        "representative": "* **《大衛像》 (David, 1501–1504)**：文藝復興雕塑的絕對代表作，捕捉少年英雄堅定無畏的眼神。\n\n* **《聖殤》 (Pietà, 1498–1499)**：大理石雕塑的至高典範，展現超越世俗痛苦的神聖寧靜。\n\n* **《創世紀：創造亞當》 (1508–1512)**：神人指尖相碰瞬間傳遞生命的永恆經典。",
+        "link": "https://zh.wikipedia.org/zh-tw/米開朗基羅"
+    },
+    "梵谷": {
+        "title": "文森·梵谷 (Vincent van Gogh)",
+        "period": "後印象派 (1853–1890)",
+        "movement": "後印象派",
+        "category": "油畫 / 後印象派表現主義",
+        "identity": "現代表現主義先驅 ｜ 燃燒靈魂的悲劇巨匠",
+        "icon": "🌌",
+        "quote": "「我夢想著繪畫，然後我畫下了我的夢想。」",
+        "artworks": [
+            {
+                "name": "《臥室》 (The Bedroom, 1889)",
+                "keywords": ["星夜", "vangogh", "gogh", "starry"],
+                "desc": "芝加哥藝術學院藏真跡，以鮮明純色與傾斜透視表現阿爾勒黃屋的私密心靈空間。",
+                "url": "https://www.artic.edu/iiif/2/25c31d8d-21a4-9ea1-1d73-6a2eca4dda7e/full/843,/0/default.jpg"
+            }
+        ],
+        "extract": "### 📌 坎坷生平與創作狂熱\n\n梵谷一生飽受精神疾病與孤獨折磨，但在其生命的最後十年間，以驚人的創作狂熱完成兩千餘幅作品。\n\n### 🎨 厚塗旋渦與情感表現\n\n梵谷完全顛覆了傳統寫實色彩的用法，大膽採用鮮烈的高彩度原色與厚塗技法（Impasto），開啟了20世紀現代表現主義的大門。",
+        "representative": "* **《星夜》 (1889)**：超凡旋渦星雲與生命探索。\n\n* **《向日葵》系列 (1888–1889)**：金黃色調歌頌陽光與生命力。",
+        "link": "https://zh.wikipedia.org/zh-tw/文森·梵谷"
+    },
+    "達文西": {
+        "title": "李奧納多·達文西 (Leonardo da Vinci)",
+        "period": "文藝復興全盛期 (1452–1519)",
+        "movement": "文藝復興",
+        "category": "油畫 / 跨學科手稿 / 解剖研究",
+        "identity": "文藝復興三傑 ｜ 人類史上最偉大的全才博學大師",
+        "icon": "🖼️",
+        "quote": "「簡約是細膩的極致。觀察是唯一的智慧泉源。」",
+        "artworks": [
+            {
+                "name": "《蒙娜麗莎》 (Mona Lisa, 約1503–1519)",
+                "keywords": ["蒙娜麗莎", "davinci", "mona", "lisa"],
+                "desc": "羅浮宮鎮館之寶，以劃時代的暈塗法與神秘微笑聞名全球。",
+                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/640px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg"
+            }
+        ],
+        "extract": "### 📌 托斯卡尼的私生子與全方位的求知狂熱\n\n達文西跨越解剖學、工程學、流體力學、光學與建築，被譽為人類史上最博學全才。\n\n### 🎨 革命性技法：暈塗法與空氣透視\n\n發明微透明層次暈塗消除硬邊輪廓，以漸層模糊描摹遠方山巒，創造震撼的立體深度。",
+        "representative": "* **《蒙娜麗莎》 (約1503–1519)**：暈塗法的巔峰之作。\n\n* **《最後的晚餐》 (1495–1498)**：嚴格單點透視與瞬間戲劇張力。",
+        "link": "https://zh.wikipedia.org/zh-tw/李奧納多·達文西"
+    },
+    "畢卡索": {
+        "title": "巴勃羅·畢卡索 (Pablo Picasso)",
+        "period": "現代立體派 (1881–1973)",
+        "movement": "立體派與現代主義",
+        "category": "油畫 / 拼貼 / 雕塑 / 現代主義",
+        "identity": "立體主義創始人 ｜ 20世紀現代藝術最多產的天才巨擘",
+        "icon": "🧩",
+        "quote": "「每個孩子都是藝術家，問題在於長大後如何保持。」",
+        "artworks": [
+            {
+                "name": "《老吉他手》 (The Old Guitarist, 1903)",
+                "keywords": ["格爾尼卡", "picasso", "guernica"],
+                "desc": "芝加哥藝術學院藏藍色時期代表作，以憂鬱冷冽的深藍色調刻劃社會底層的蒼涼。",
+                "url": "https://www.artic.edu/iiif/2/d5721330-285e-5059-1623-2905b8a42702/full/843,/0/default.jpg"
+            }
+        ],
+        "extract": "### 📌 神童早慧與風格變奏\n\n徹底打破自文藝復興以來的單點透視，將物體解構、旋轉並置在同一畫布上。\n\n### 🕊️ 人文關懷與永恆傳奇\n\n以強烈的反戰精神創作《格爾尼卡》，展現藝術家作為時代良心的力量。",
+        "representative": "* **《格爾尼卡》 (1937)**：反戰立體主義史詩。\n\n* **《亞維農的少女》 (1907)**：立體主義開山之作。",
+        "link": "https://zh.wikipedia.org/zh-tw/巴勃羅·畢卡索"
+    }
+}
+
+
 @st.cache_data
 def load_artists_database():
-    db = {}
+    db = DEFAULT_FEATURED_ARTISTS.copy()
     json_path = ROOT_DIR / "artists.json"
     if json_path.exists():
         try:
@@ -442,14 +565,15 @@ def load_artists_database():
                 "quote": f"「探索 {display_name} 在{movement}時期的經典筆觸與藝術靈魂。」",
                 "artworks": [],
                 "extract": "",
-                "representative": f"* 收錄於本館【{movement}】典藏名錄，選取後即時載入繁體中文權威文獻與代表作。",
+                "representative": f"* 收錄於本館【{movement}】典藏名錄，選取後即時載入正體中文權威文獻與代表作。",
                 "link": f"https://zh.wikipedia.org/zh-tw/{urllib.parse.quote(wiki_title)}"
             }
     return db
 
+
 @st.cache_data(ttl=3600)
 def fetch_wikipedia_artist(query_name):
-    """強制向維基百科請求台灣繁體中文 (zh-tw) 摘要與圖片"""
+    """強制向維基百科請求台灣正體中文 (zh-TW) 摘要與代表作影像"""
     try:
         encoded = urllib.parse.quote(query_name)
         api_url = f"https://zh.wikipedia.org/api/rest_v1/page/summary/{encoded}"
@@ -457,7 +581,7 @@ def fetch_wikipedia_artist(query_name):
             api_url,
             headers={
                 'User-Agent': 'ArtGalleryApp/1.0',
-                'Accept-Language': 'zh-TW,zh;q=0.9'  # 強制回傳台灣繁體中文譯名與用詞
+                'Accept-Language': 'zh-TW,zh;q=0.9'
             }
         )
         with urllib.request.urlopen(req, timeout=5) as resp:
@@ -467,7 +591,6 @@ def fetch_wikipedia_artist(query_name):
                 extract_text = data.get("extract", "暫無詳細介紹。")
                 desc_short = data.get("description", "全球藝術家特展")
                 title_str = data.get("title", query_name)
-                # 維基外部連結也導向台灣繁體版網址
                 page_url = f"https://zh.wikipedia.org/zh-tw/{urllib.parse.quote(title_str)}"
 
                 artworks = []
@@ -489,12 +612,32 @@ def fetch_wikipedia_artist(query_name):
                     "quote": f"「探索 {title_str} 的藝術軌跡與時代印記。」",
                     "artworks": artworks,
                     "extract": f"### 📌 藝術家生平與概覽\n\n{extract_text}",
-                    "representative": f"* 收錄於維基百科台灣繁體開放文化典藏節點（{desc_short}）。",
+                    "representative": f"* 收錄於維基百科台灣正體開放文化典藏節點（{desc_short}）。",
                     "link": page_url
                 }
     except Exception:
         pass
     return None
+
+
+def resolve_artwork_image(keywords, fallback_url):
+    try:
+        for file in ROOT_DIR.iterdir():
+            if file.is_file():
+                filename_lower = file.name.lower()
+                for kw in keywords:
+                    if kw.lower() in filename_lower:
+                        with open(file, "rb") as f:
+                            data = f.read()
+                            ext = file.suffix.lower().replace(".", "")
+                            mime = "png" if ext == "png" else "jpeg"
+                            return f"data:image/{mime};base64,{base64.b64encode(data).decode('utf-8')}"
+    except Exception:
+        pass
+    return fallback_url
+
+
+ARTISTS_DATABASE = load_artists_database()
 
 # ============================================================
 # 3. 狀態管理
@@ -519,13 +662,13 @@ render_navbar()
 render_hero(
     in_gallery=bool(st.session_state.current_artist.strip()),
     artist_count=len(ARTISTS_DATABASE),
-    artwork_count=sum(len(d.get("artworks", [])) for d in ARTISTS_DATABASE.values()),
+    artwork_count=sum(max(1, len(d.get("artworks", []))) for d in ARTISTS_DATABASE.values()),
 )
 
 # ============================================================
-# 5. 搜尋、流派篩選與精選標籤區（支援百位以上不爆版）
+# 5. 搜尋、流派篩選與精選標籤區
 # ============================================================
-section_title("探索名家", "支援百位名家檢索、流派分類，或直接輸入任意藝術家自動策展", anchor="search")
+section_title("探索名家", "收錄逾百位台灣譯名藝術大師，支援流派篩選或任意輸入自動策展", anchor="search")
 
 col_search, col_filter, col_tags = st.columns([2, 1.6, 2.4])
 
@@ -533,7 +676,7 @@ with col_search:
     user_input = st.text_input(
         "🔍 搜尋藝術家（支持任意中外藝術家）：",
         value=st.session_state.current_artist,
-        placeholder="輸入姓名（如：莫內、拉斐爾、林布蘭、草間彌生...）"
+        placeholder="輸入台灣譯名（如：莫內、拉斐爾、林布蘭、草間彌生...）"
     )
     if user_input != st.session_state.current_artist:
         st.session_state.current_artist = user_input
@@ -557,13 +700,12 @@ with col_filter:
 
 with col_tags:
     st.write("✨ **鎮館推薦名家：**")
-    featured_names = list(ARTISTS_DATABASE.keys())[:5]
-    if featured_names:
-        tag_cols = st.columns(len(featured_names))
-        for i, name in enumerate(featured_names):
-            if tag_cols[i].button(name, key=f"tag_btn_{name}", use_container_width=True):
-                select_artist(name)
-                st.rerun()
+    featured_names = ["莫內", "米開朗基羅", "梵谷", "達文西", "畢卡索"]
+    tag_cols = st.columns(len(featured_names))
+    for i, name in enumerate(featured_names):
+        if tag_cols[i].button(name, key=f"tag_btn_{name}", use_container_width=True):
+            select_artist(name)
+            st.rerun()
     if st.session_state.current_artist:
         if st.button("🚪 返回接待大廳", key="leave_btn"):
             reset_to_lobby()
@@ -572,7 +714,7 @@ with col_tags:
 st.markdown("---")
 
 # ============================================================
-# 6. 比對藝術家（優先查本地 JSON -> 找不到則即時呼叫維基 API）
+# 6. 比對藝術家（本地深度資料 + 百位名錄即時維基抓圖 + 任意關鍵字查詢）
 # ============================================================
 current_query = st.session_state.current_artist.strip()
 target_artist_data = None
@@ -584,7 +726,20 @@ if current_query:
             target_artist_data["matched_name"] = name
             break
 
-    if not target_artist_data:
+    if target_artist_data and not target_artist_data.get("extract"):
+        wiki_key = target_artist_data.get("wiki_query", target_artist_data["matched_name"])
+        with st.spinner(f"正在為【{target_artist_data['matched_name']}】調閱館藏真跡與正體中文文獻..."):
+            fetched = fetch_wikipedia_artist(wiki_key)
+            if fetched:
+                target_artist_data["title"] = f"{target_artist_data['matched_name']} ({fetched['title']})"
+                target_artist_data["identity"] = fetched["identity"]
+                target_artist_data["artworks"] = fetched["artworks"]
+                target_artist_data["extract"] = fetched["extract"]
+                target_artist_data["link"] = fetched["link"]
+            else:
+                target_artist_data["extract"] = f"### 📌 {target_artist_data['matched_name']}\n\n本館收錄之【{target_artist_data['movement']}】代表藝術家。"
+
+    elif not target_artist_data:
         with st.spinner(f"正在為【{current_query}】調閱全球開放藝術典藏..."):
             target_artist_data = fetch_wikipedia_artist(current_query)
 
@@ -598,7 +753,7 @@ if target_artist_data:
 
 is_in_gallery = target_artist_data is not None
 if current_query and not is_in_gallery:
-    st.warning(f"館內與開放百科暫無「{current_query}」的明確條目，請嘗試輸入完整中文譯名（如：文森·梵谷、林布蘭、拉斐爾）。")
+    st.warning(f"館內與開放百科暫無「{current_query}」的明確條目，請嘗試輸入完整台灣譯名（如：文森·梵谷、林布蘭、拉斐爾）。")
 
 exhibit_json = json.dumps(target_artist_data, ensure_ascii=False) if target_artist_data else "{}"
 mode_str = "gallery" if is_in_gallery else "lobby"
@@ -1156,7 +1311,7 @@ with col_info:
 2. **啟程漫遊專屬展廳**：領取門票後，左側畫面將開啟該藝術家的**專屬展廳**，牆上掛滿他的代表作！
 3. **深度互動鑑賞**：走近掛畫並按下 **【空白鍵】**（手機、平板可直接點選掛畫或按「鑑賞」鍵），即可放大鑑賞作品並同步解鎖其生平脈絡。
 """)
-        st.info("💡 試著在搜尋欄輸入任何未收錄的藝術家（如：**拉斐爾**、**林布蘭**、**草間彌生**），系統也會即時為您開啟專屬特展！")
+        st.info("💡 試著從上方「依藝術流派瀏覽」挑選任意大師（如：**拉斐爾**、**林布蘭**、**草間彌生**、**葛飾北齋**），立即開啟專屬展廳！")
 
 # 9. 頁尾
 render_footer()
