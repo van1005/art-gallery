@@ -31,7 +31,6 @@ CSS = """
   --rust: #AA5D4C;
 }
 
-/* ---------- 1. 拿掉 Streamlit 的「App 感」 ---------- */
 #MainMenu, footer, header[data-testid="stHeader"],
 [data-testid="stToolbar"], [data-testid="stDecoration"],
 [data-testid="stStatusWidget"], [data-testid="stSidebar"],
@@ -53,7 +52,6 @@ CSS = """
 }
 html { scroll-behavior: smooth; }
 
-/* ---------- 2. 固定導覽列 ---------- */
 .site-nav {
   position: sticky; top: 0; z-index: 999;
   display: flex; align-items: center; justify-content: space-between;
@@ -74,7 +72,6 @@ html { scroll-behavior: smooth; }
 }
 .site-nav .links a:hover { color: var(--sky); border-bottom-color: var(--rust); }
 
-/* ---------- 3. Hero 主視覺 ---------- */
 .hero {
   margin: 0 -28px 34px -28px; padding: 84px 32px 70px 32px; text-align: center;
   background:
@@ -100,7 +97,6 @@ html { scroll-behavior: smooth; }
 .hero .stats div b { display: block; font-size: 1.8rem; color: var(--sky); font-family: 'Noto Serif TC', serif; }
 .hero .stats div span { font-size: .85rem; color: var(--cream); opacity: .8; letter-spacing: 2px; }
 
-/* ---------- 4. 區塊標題 ---------- */
 .section-title {
   font-family: 'Noto Serif TC', serif; font-size: 1.5rem; font-weight: 700;
   color: var(--sky); letter-spacing: 2px; margin: 8px 0 4px 0;
@@ -108,7 +104,6 @@ html { scroll-behavior: smooth; }
 }
 .section-sub { color: var(--gold); font-size: .95rem; margin: 0 0 14px 18px; }
 
-/* ---------- 5. 搜尋框、下拉選單、按鈕 → 網站風格 ---------- */
 .stTextInput input {
   background: rgba(255,255,255,.06) !important; color: var(--cream) !important;
   border: 1px solid rgba(185,217,246,.35) !important; border-radius: 30px !important;
@@ -135,7 +130,6 @@ div[data-baseweb="select"] > div {
 }
 .stButton > button:focus:not(:active) { border-color: var(--sky); color: var(--sky); }
 
-/* ---------- 6. 卡片化 ---------- */
 .artwork-card { text-align: center; margin-bottom: 14px; }
 .artwork-card img {
   max-width: 100%; border-radius: 10px; border: 1px solid rgba(185,217,246,.3);
@@ -145,7 +139,6 @@ div[data-baseweb="select"] > div {
 .artwork-card .t { font-weight: 700; color: var(--cream); margin-top: 10px; }
 .artwork-card .d { font-size: .95rem; color: var(--sky); margin-top: 4px; line-height: 1.7; }
 
-/* ---------- 7. 分頁、提示框 ---------- */
 .stTabs [data-baseweb="tab-list"] { gap: 6px; border-bottom: 1px solid rgba(185,217,246,.2); overflow-x: auto; }
 .stTabs [data-baseweb="tab"] { color: var(--cream); border-radius: 10px 10px 0 0; padding: 8px 16px; }
 .stTabs [aria-selected="true"] { color: var(--sky) !important; background: rgba(84,119,145,.25); }
@@ -158,7 +151,6 @@ hr { border-color: rgba(185,217,246,.14) !important; }
 iframe { border-radius: 14px; }
 iframe[srcdoc] { width: 100% !important; border: 0; }
 
-/* ---------- 8. 頁尾 ---------- */
 .site-footer {
   margin: 50px -28px -40px -28px; padding: 34px 32px; text-align: center;
   background: #10171D; border-top: 1px solid rgba(185,217,246,.14);
@@ -166,7 +158,6 @@ iframe[srcdoc] { width: 100% !important; border: 0; }
 }
 .site-footer b { color: var(--sky); font-family: 'Noto Serif TC', serif; }
 
-/* ---------- 9. 字體（內文：霞鶩文楷；標題：思源宋體） ---------- */
 .stMarkdown, .stMarkdown p, .stMarkdown li, [data-testid="stCaptionContainer"],
 .stTextInput label p, .stTextInput input, .stButton button p,
 div[data-testid="stAlert"] p, .stTabs [data-baseweb="tab"] p,
@@ -190,7 +181,6 @@ h1, h2, h3, h4, [data-testid="stHeading"] h3 {
 .stMarkdown h3, .stTabs [data-baseweb="tab-panel"] h3 { font-size: 1.3rem !important; margin: 1.2rem 0 .6rem !important; }
 .stMarkdown h4 { font-size: 1.12rem !important; color: #B7B082 !important; }
 
-/* ---------- 10. 手機 / 平板版 ---------- */
 @media (max-width: 760px) {
   .block-container { padding: 0 14px 30px 14px !important; }
   .site-nav { padding: 12px 16px; margin: 0 -14px; }
@@ -202,21 +192,17 @@ h1, h2, h3, h4, [data-testid="stHeading"] h3 {
   .hero p { font-size: .95rem; }
   .site-footer { margin: 40px -14px -30px -14px; padding: 26px 16px; font-size: .8rem; }
   .section-title { font-size: 1.25rem; }
-
   .stTextInput input { font-size: 16px !important; }
   .stButton > button { min-height: 46px; }
-
   [data-testid="stColumn"] [data-testid="stHorizontalBlock"],
   [data-testid="column"] [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: .5rem !important; }
   [data-testid="stColumn"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
   [data-testid="column"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
     min-width: calc(33% - .5rem) !important; flex: 1 1 calc(33% - .5rem) !important; width: auto !important;
   }
-
   .stMarkdown p, .stMarkdown li { font-size: 1.02rem; }
   .stTabs [data-baseweb="tab-panel"] p, .stTabs [data-baseweb="tab-panel"] li { font-size: 1.05rem !important; }
   [data-testid="stHeading"] h3 { font-size: 1.2rem !important; }
-
   iframe[srcdoc] { height: auto !important; aspect-ratio: 3 / 4; }
 }
 """
@@ -281,7 +267,6 @@ def render_footer():
 # ============================================================
 ROOT_DIR = Path(__file__).resolve().parent
 
-# 內建 110 位跨時代藝術家索引（全數採用台灣慣用譯名與正體中文）
 BUILTIN_100_ARTISTS = {
     # 文藝復興
     "拉斐爾": ("拉斐爾", "文藝復興", "👼"),
@@ -418,7 +403,6 @@ BUILTIN_100_ARTISTS = {
     "黃土水": ("黃土水", "浮世繪與東方經典", "🐃"),
 }
 
-# 預設 5 大核心典藏名家（防止尚未建立 artists.json 時也能正常運作）
 DEFAULT_FEATURED_ARTISTS = {
     "莫內": {
         "title": "克勞德·莫內 (Claude Monet)",
@@ -637,6 +621,7 @@ def resolve_artwork_image(keywords, fallback_url):
     return fallback_url
 
 
+# 初始化全館藝術家資料庫（確保變數已定義）
 ARTISTS_DATABASE = load_artists_database()
 
 # ============================================================
