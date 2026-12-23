@@ -19,7 +19,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 
 @st.cache_data(show_spinner=False)
 def resolve_local_image(keywords: tuple, fallback_url: str) -> str:
-    """優先讀取專案資料夾內的本地圖片（轉 Base64，100% 不破圖），找不到才用網址。"""
+    """優先讀取專案資料夾內的本地圖片（轉 Base64），找不到才用網址。"""
     try:
         for file in ROOT_DIR.iterdir():
             if file.is_file() and file.suffix.lower() in [".jpg", ".jpeg", ".png", ".webp"]:
@@ -299,56 +299,14 @@ div[data-baseweb="select"] div {
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
 # ============================================================
-# 3. 初始化示範資料（優先使用 Repo 內本地圖片）
+# 3. 初始化資料（匿名投稿預設清空，由使用者自行上傳）
 # ============================================================
 def init_state():
     if "active_page" not in st.session_state:
         st.session_state.active_page = "匿名投稿"
 
     if "posts" not in st.session_state:
-        img_sunrise = resolve_local_image(
-            ("impressi", "sunrise", "日出", "monet"),
-            "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Monet_-_Impression%2C_Sunrise.jpg/640px-Monet_-_Impression%2C_Sunrise.jpg"
-        )
-        img_snow = resolve_local_image(
-            ("argente", "snow", "雪景", "david"),
-            "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Monet_Snow_at_Argenteuil.jpg/640px-Monet_Snow_at_Argenteuil.jpg"
-        )
-        st.session_state.posts = [
-            {
-                "id": 1,
-                "author_code": "匿名創作者 #A204",
-                "title": "凌晨三點的港邊霧氣",
-                "category": "插畫 / 數位繪畫",
-                "tags": ["光影練習", "尋求建議", "氛圍"],
-                "content": "第一次嘗試只用三個低彩度色階去疊出空間感，覺得前景的船身好像太搶戲了，想聽聽大家對構圖和明暗的建議。",
-                "img": img_sunrise,
-                "likes": 24,
-                "ratings": [4.5, 5.0, 4.0],
-                "comments": [
-                    {"by": "匿名 #C118", "text": "水面倒影的筆觸很有呼吸感！可以把前景船隻的邊緣稍微虛化。"},
-                    {"by": "匿名 #K092", "text": "色溫對比很舒服，橘色點綴得剛剛好。"},
-                ],
-                "time": "2026-12-22 23:40",
-                "mine": False,
-            },
-            {
-                "id": 2,
-                "author_code": "匿名創作者 #B771",
-                "title": "雪地街道色彩實驗",
-                "category": "油畫 / 傳統媒材",
-                "tags": ["色彩", "外光派", "作品分享"],
-                "content": "過去總習慣用純白畫雪，這次強迫自己觀察陰影裡的紫藍和暖灰，成品比預期更有冬天的空氣感。",
-                "img": img_snow,
-                "likes": 19,
-                "ratings": [5.0, 4.5],
-                "comments": [
-                    {"by": "匿名 #M305", "text": "路上的冷暖交界處理得很細膩！"},
-                ],
-                "time": "2026-12-21 15:12",
-                "mine": False,
-            },
-        ]
+        st.session_state.posts = []
 
     if "collabs" not in st.session_state:
         st.session_state.collabs = [
@@ -442,7 +400,7 @@ st.markdown(
 )
 
 # ============================================================
-# 5. 四大核心功能導覽列（實體按鈕，清楚高對比！）
+# 5. 四大核心功能導覽列（實體按鈕，清楚高對比）
 # ============================================================
 PAGES = [
     ("匿名投稿", "匿名投稿"),
@@ -469,7 +427,7 @@ if page == "匿名投稿":
     st.markdown('<div class="sec-h">匿名投稿交流牆</div>', unsafe_allow_html=True)
     st.markdown('<div class="sec-p">不必公開真實身分，也能安心分享作品草稿、創作理念與尋求同好建議。</div>', unsafe_allow_html=True)
 
-    with st.expander("＋ 發布新的匿名投稿", expanded=False):
+    with st.expander("＋ 發布新的匿名投稿", expanded=(len(st.session_state.posts) == 0)):
         with st.form("new_post_form", clear_on_submit=True):
             c1, c2 = st.columns([2, 1])
             p_title = c1.text_input("作品／貼文標題", placeholder="例如：第一次嘗試厚塗光影，求建議")
@@ -518,7 +476,16 @@ if page == "匿名投稿":
     ]
 
     if not filtered_posts:
-        st.info("目前沒有符合條件的投稿。")
+        if len(st.session_state.posts) == 0:
+            st.markdown(
+                '<div class="ui-card" style="text-align:center; padding:56px 24px;">'
+                '<h3 style="margin-bottom:8px;">目前還沒有匿名投稿</h3>'
+                '<p style="color:#6E6C66; margin:0;">點擊上方表單，上傳你的第一件作品或草稿，開始匿名交流與獲得回饋！</p>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.info("目前沒有符合篩選條件的投稿。")
 
     for p in filtered_posts:
         avg_rate = f"{sum(p['ratings'])/len(p['ratings']):.1f}" if p["ratings"] else "尚無評分"
