@@ -299,7 +299,7 @@ div[data-baseweb="select"] div {
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
 # ============================================================
-# 3. 初始化資料（匿名投稿預設清空，由使用者自行上傳）
+# 3. 初始化資料（所有列表預設清空，由使用者自行發布）
 # ============================================================
 def init_state():
     if "active_page" not in st.session_state:
@@ -309,69 +309,10 @@ def init_state():
         st.session_state.posts = []
 
     if "collabs" not in st.session_state:
-        st.session_state.collabs = [
-            {
-                "id": 101,
-                "title": "獨立音樂 EP《夜霧》封面與動態視覺聯名",
-                "owner": "林語辰（音樂製作）",
-                "need_skills": ["插畫", "動態設計", "排版"],
-                "terms": "非商用宣傳共同署名，串流收益分潤 7:3（音樂:視覺）",
-                "division": "我方提供完整 4 首 Demo 與情緒板；合作者負責主視覺與 15 秒循環動畫。",
-                "status": "招募中",
-                "progress": 20,
-                "applicants": ["陳昱廷（插畫）"],
-            },
-            {
-                "id": 102,
-                "title": "奇幻短篇小說集 × 黑白版畫插圖企劃",
-                "owner": "沈致遠（文字創作）",
-                "need_skills": ["插畫", "版畫", "書籍裝幀"],
-                "terms": "預計明年參加獨立出版展，印刷成本共同分攤、販售收益均分",
-                "division": "文字 3 萬字已定稿，徵求 6 幅章節插圖與封面設計。",
-                "status": "進行中",
-                "progress": 55,
-                "applicants": ["周品希（版畫/插畫）"],
-            },
-        ]
+        st.session_state.collabs = []
 
     if "commissions" not in st.session_state:
-        st.session_state.commissions = [
-            {
-                "id": 201,
-                "title": "YT 頻道常駐人物頭像與 Banner",
-                "client": "日和科技頻道",
-                "style": "日系清透",
-                "budget_min": 4000,
-                "budget_max": 7500,
-                "usage": "商用",
-                "deadline": "2027-01-20",
-                "detail": "需要一組半身角色立繪（含 3 個表情差分）及 16:9 頻道橫幅，色調偏柔和米白與藍灰。",
-                "status": "待接案",
-                "progress": 0,
-                "applicants": [],
-                "messages": [
-                    {"sender": "委託者", "text": "您好！歡迎附上作品集與預估工期申請接案。"}
-                ],
-            },
-            {
-                "id": 202,
-                "title": "個人小說封面（古風水彩氛圍）",
-                "client": "蘇念",
-                "style": "厚塗 / 水彩",
-                "budget_min": 3000,
-                "budget_max": 5000,
-                "usage": "非商用",
-                "deadline": "2027-02-05",
-                "detail": "直式 B6 尺寸，主角背影立於石橋上，遠方有薄霧與燈籠，希望保留上方書名排版留白。",
-                "status": "草圖階段",
-                "progress": 30,
-                "applicants": ["張晏齊（水彩插畫）"],
-                "messages": [
-                    {"sender": "委託者", "text": "希望橋身再往右偏一點，留出更多霧氣空間。"},
-                    {"sender": "藝術家", "text": "收到！明天晚上會更新第二版構圖草圖。"},
-                ],
-            },
-        ]
+        st.session_state.commissions = []
 
 init_state()
 
@@ -545,7 +486,7 @@ elif page == "聯名合作媒合":
     st.markdown('<div class="sec-h">跨領域聯名合作媒合</div>', unsafe_allow_html=True)
     st.markdown('<div class="sec-p">插畫、音樂、文字、版畫與動態設計——發布企劃，設定合作條件與分工，一起完成作品。</div>', unsafe_allow_html=True)
 
-    with st.expander("＋ 發布新的聯名合作企劃", expanded=False):
+    with st.expander("＋ 發布新的聯名合作企劃", expanded=(len(st.session_state.collabs) == 0)):
         with st.form("new_collab_form", clear_on_submit=True):
             c_title = st.text_input("企劃名稱", placeholder="例如：獨立遊戲概念美術 × 配樂合作")
             c_owner = st.text_input("發起人與你的專長", placeholder="例如：王小明（劇本企劃）")
@@ -570,10 +511,25 @@ elif page == "聯名合作媒合":
                 st.rerun()
 
     skill_filter = st.text_input("搜尋創作者或專長關鍵字", placeholder="輸入例如：插畫、版畫、音樂", key="collab_search")
-    for cb in st.session_state.collabs:
-        hay = cb["title"] + cb["owner"] + " ".join(cb["need_skills"]) + cb["division"]
-        if skill_filter and skill_filter.lower() not in hay.lower():
-            continue
+
+    filtered_collabs = [
+        cb for cb in st.session_state.collabs
+        if not skill_filter or skill_filter.lower() in (cb["title"] + cb["owner"] + " ".join(cb["need_skills"]) + cb["division"]).lower()
+    ]
+
+    if not filtered_collabs:
+        if len(st.session_state.collabs) == 0:
+            st.markdown(
+                '<div class="ui-card" style="text-align:center; padding:56px 24px;">'
+                '<h3 style="margin-bottom:8px;">目前還沒有聯名合作企劃</h3>'
+                '<p style="color:#6E6C66; margin:0;">點擊上方表單，發布你的第一個跨領域合作企劃，尋找合適的創作夥伴！</p>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.info("目前沒有符合搜尋條件的合作企劃。")
+
+    for cb in filtered_collabs:
         skills_html = "".join(f'<span class="tag tag-accent">{esc(s)}</span>' for s in cb["need_skills"])
         st.markdown(
             f'<div class="ui-card">'
@@ -688,7 +644,7 @@ elif page == "委託需求媒合":
     st.markdown('<div class="sec-h">委託需求媒合與進度追蹤</div>', unsafe_allow_html=True)
     st.markdown('<div class="sec-p">委託者發布案件需求，藝術家依風格與預算主動申請，並直接在平台上溝通與追蹤進度。</div>', unsafe_allow_html=True)
 
-    with st.expander("＋ 發布新的委託需求", expanded=False):
+    with st.expander("＋ 發布新的委託需求", expanded=(len(st.session_state.commissions) == 0)):
         with st.form("new_comm_form", clear_on_submit=True):
             cm_title = st.text_input("案件標題", placeholder="例如：角色 Q 版貼圖 8 張")
             cm_client = st.text_input("委託者名稱", placeholder="例如：小宇工作室")
@@ -724,9 +680,24 @@ elif page == "委託需求媒合":
     f_style = fc1.selectbox("依風格篩選", ["全部", "日系清透", "厚塗 / 水彩", "美式 / 歐美", "極簡 / 扁平", "不限"], key="cm_filter_style")
     f_min_budget = fc2.slider("只顯示最高預算至少為（TWD）", 0, 15000, 0, 500, key="cm_filter_budget")
 
-    for cm in st.session_state.commissions:
-        if (f_style != "全部" and cm["style"] != f_style) or (cm["budget_max"] < f_min_budget):
-            continue
+    filtered_comms = [
+        cm for cm in st.session_state.commissions
+        if (f_style == "全部" or cm["style"] == f_style) and (cm["budget_max"] >= f_min_budget)
+    ]
+
+    if not filtered_comms:
+        if len(st.session_state.commissions) == 0:
+            st.markdown(
+                '<div class="ui-card" style="text-align:center; padding:56px 24px;">'
+                '<h3 style="margin-bottom:8px;">目前還沒有委託需求</h3>'
+                '<p style="color:#6E6C66; margin:0;">點擊上方表單，發布你的第一個委託案件，讓合適的創作者主動與你聯繫！</p>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.info("目前沒有符合篩選條件的委託案件。")
+
+    for cm in filtered_comms:
         st.markdown(
             f'<div class="ui-card">'
             f'<div class="meta-row">委託者：{esc(cm["client"])} ｜ 截稿：{esc(cm["deadline"])} ｜ <span class="tag tag-dark">{esc(cm["status"])}</span></div>'
