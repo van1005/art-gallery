@@ -5,7 +5,7 @@ from datetime import datetime
 
 # 1. 頁面設定（必須是第一個 Streamlit 指令）
 st.set_page_config(
-    page_title="痕跡與靈魂｜藝術創作者交流與委託媒合平台",
+    page_title="TRACE & SOUL｜藝術創作者交流與委託媒合平台",
     page_icon="🎨",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -15,26 +15,25 @@ def esc(s):
     return html_lib.escape(str(s), quote=True)
 
 # ============================================================
-# 2. 全站樣式：延續美術館亞麻米灰、統一字體、清晰放大字級
+# 2. 全站樣式：鎖定淺色高對比、保護 Material Icons 不亂碼
 # ============================================================
 CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Noto+Serif+TC:wght@400;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Noto+Serif+TC:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 
 :root {
   --bg: #EFECE6;
   --band: #E6E2DA;
-  --card: #F8F6F2;
+  --card: #FAF9F5;
   --ink: #1A1A1A;
-  --ink-2: #3F3E3A;
+  --ink-2: #3D3C38;
   --mute: #6E6C66;
-  --line: #D5D0C6;
+  --line: #D4CFC5;
   --accent: #8C3B2E;
-  --accent-soft: rgba(140, 59, 46, 0.1);
+  --accent-soft: rgba(140, 59, 46, 0.12);
   --pad: clamp(20px, 5vw, 72px);
-  --nav-h: 68px;
   --serif: 'Playfair Display', 'Noto Serif TC', 'Songti TC', serif;
   --sans: 'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
-  color-scheme: light;
+  color-scheme: light !important;
 }
 
 /* 隱藏 Streamlit 預設工具列 */
@@ -47,177 +46,266 @@ CSS = """
 }
 header { background: transparent !important; height: 0 !important; }
 
-/* 全站背景與統一字體 */
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+/* 全站背景與基礎文字（不覆蓋 span，避免破壞 Material Icons！） */
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   background: var(--bg) !important;
   color: var(--ink) !important;
   font-family: var(--sans) !important;
   overflow-x: hidden;
-}
-.stApp p, .stApp li, .stApp span, .stApp div, .stApp a, .stApp button,
-.stApp label, .stApp input, .stApp textarea, .stApp select {
-  font-family: var(--sans) !important;
+  color-scheme: light !important;
 }
 .block-container, [data-testid="stMainBlockContainer"] {
-  max-width: 1320px !important;
-  padding: 0 var(--pad) 64px var(--pad) !important;
+  max-width: 1280px !important;
+  padding: 0 var(--pad) 72px var(--pad) !important;
+}
+
+/* 明確保護 Material Icons，防止變成 arrow_right 文字 */
+.material-symbols-rounded,
+.material-symbols-outlined,
+.material-icons,
+[data-testid="stExpanderToggleIcon"],
+[data-testid="stIconMaterial"] {
+  font-family: "Material Symbols Rounded", "Material Icons" !important;
+  font-weight: normal !important;
+  font-style: normal !important;
 }
 
 /* 頂部品牌列 */
 .top-brand {
   width: 100vw; position: relative; left: 50%; margin-left: -50vw;
-  background: rgba(239, 236, 230, 0.95);
+  background: rgba(239, 236, 230, 0.96);
   border-bottom: 1px solid var(--line);
   padding: 18px var(--pad);
   box-sizing: border-box;
   display: flex; justify-content: space-between; align-items: center;
 }
 .top-brand .logo {
-  font-family: var(--serif) !important; font-weight: 700; font-size: 1.35rem;
+  font-family: var(--serif) !important; font-weight: 700; font-size: 1.4rem;
   letter-spacing: .12em; color: var(--ink);
 }
 .top-brand .logo small {
   font-family: var(--sans) !important; font-weight: 400; font-size: .9rem;
-  color: var(--mute); margin-left: 12px; letter-spacing: .14em;
+  color: var(--mute); margin-left: 14px; letter-spacing: .12em;
 }
 .top-brand .badge-top {
   font-size: .85rem; color: var(--accent); background: var(--accent-soft);
-  padding: 5px 14px; border-radius: 99px; font-weight: 500;
+  padding: 6px 16px; border-radius: 99px; font-weight: 600;
+  border: 1px solid rgba(140, 59, 46, 0.25);
 }
 
-/* Hero */
+/* Hero 主視覺 */
 .hero-box {
-  padding: 44px 0 28px 0;
+  padding: 48px 0 34px 0;
   border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
 }
 .eyebrow {
-  font-size: .85rem !important; letter-spacing: .24em; text-transform: uppercase;
-  color: var(--mute); font-weight: 500;
+  font-size: .82rem; letter-spacing: .24em; text-transform: uppercase;
+  color: var(--mute); font-weight: 600;
 }
 .hero-box h1 {
   font-family: var(--serif) !important; font-weight: 700 !important;
-  font-size: clamp(2.2rem, 4.5vw, 3.6rem) !important; color: var(--ink) !important;
-  margin: 10px 0 12px 0 !important; line-height: 1.2 !important;
+  font-size: clamp(2.2rem, 4.4vw, 3.6rem) !important; color: var(--ink) !important;
+  margin: 12px 0 14px 0 !important; line-height: 1.2 !important;
 }
 .hero-box p {
-  font-size: 1.12rem !important; color: var(--ink-2) !important;
-  max-width: 760px; line-height: 1.85 !important; margin: 0;
+  font-size: 1.08rem; color: var(--ink-2);
+  max-width: 780px; line-height: 1.85; margin: 0 0 24px 0;
 }
+.stats-row {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 10px;
+}
+.stat-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px 20px;
+}
+.stat-card .n {
+  font-family: var(--serif) !important; font-size: 1.8rem; font-weight: 700; color: var(--ink);
+}
+.stat-card .l { font-size: .88rem; color: var(--mute); margin-top: 2px; }
 
-/* 導覽 Tabs 美化 */
+/* 導覽 Tabs 美化（修正未選中看不到字的問題） */
 .stTabs [data-baseweb="tab-list"] {
   gap: 10px;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
-  margin-bottom: 24px;
+  padding-bottom: 12px;
+  margin-bottom: 26px;
   flex-wrap: wrap;
 }
 .stTabs [data-baseweb="tab"] {
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 1.02rem !important;
-  font-weight: 500;
-  color: var(--ink-2);
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 10px !important;
+  padding: 10px 22px !important;
+  height: auto !important;
+  color: var(--ink) !important;
 }
-.stTabs [aria-selected="true"] {
+.stTabs [data-baseweb="tab"] p {
+  font-family: var(--sans) !important;
+  font-size: 1rem !important;
+  font-weight: 500 !important;
+  color: var(--ink) !important;
+  margin: 0 !important;
+}
+.stTabs [data-baseweb="tab"][aria-selected="true"] {
   background: var(--ink) !important;
-  color: var(--bg) !important;
+  border-color: var(--ink) !important;
 }
-.stTabs [data-baseweb="tab-highlight"] {
-  display: none;
+.stTabs [data-baseweb="tab"][aria-selected="true"] p {
+  color: #FAF9F5 !important;
 }
+.stTabs [data-baseweb="tab-highlight"] { display: none !important; }
+
+/* 區塊標題 */
+.sec-h {
+  font-family: var(--serif) !important; font-size: 1.8rem; font-weight: 700;
+  color: var(--ink); margin: 4px 0 6px 0;
+}
+.sec-p { font-size: 1.02rem; color: var(--ink-2); margin: 0 0 20px 0; line-height: 1.7; }
 
 /* 卡片樣式 */
 .ui-card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 22px 24px;
-  margin-bottom: 18px;
-  transition: box-shadow .25s ease, transform .25s ease;
-}
-.ui-card:hover {
-  box-shadow: 0 12px 28px rgba(26, 26, 26, 0.08);
+  border-radius: 14px;
+  padding: 24px 26px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(26, 26, 26, 0.04);
 }
 .ui-card h3 {
-  font-family: var(--serif) !important; font-size: 1.35rem !important;
-  color: var(--ink) !important; margin: 0 0 8px 0 !important; font-weight: 600 !important;
+  font-family: var(--serif) !important; font-size: 1.38rem !important;
+  color: var(--ink) !important; margin: 6px 0 10px 0 !important; font-weight: 700 !important;
 }
 .ui-card p {
-  font-size: 1.05rem !important; line-height: 1.8 !important; color: var(--ink-2) !important;
-  margin: 0 0 10px 0 !important;
+  font-size: 1.02rem !important; line-height: 1.8 !important; color: var(--ink-2) !important;
+  margin: 0 0 12px 0 !important;
+}
+.post-img {
+  width: 100%; border-radius: 10px; object-fit: cover; max-height: 300px;
+  border: 1px solid var(--line); display: block; background: var(--band);
 }
 .tag {
-  display: inline-block; font-size: .85rem !important; padding: 3px 10px;
+  display: inline-block; font-size: .84rem; padding: 3px 11px;
   border-radius: 99px; background: var(--band); color: var(--ink-2);
-  margin: 0 6px 6px 0; border: 1px solid var(--line);
+  margin: 0 6px 6px 0; border: 1px solid var(--line); font-weight: 500;
 }
 .tag-accent {
-  background: var(--accent-soft); color: var(--accent); border-color: rgba(140,59,46,.25);
-  font-weight: 500;
+  background: var(--accent-soft); color: var(--accent); border-color: rgba(140,59,46,.28);
 }
 .tag-dark {
-  background: var(--ink); color: var(--bg); border-color: var(--ink);
+  background: var(--ink); color: #FAF9F5; border-color: var(--ink);
 }
-.meta-row {
-  font-size: .92rem !important; color: var(--mute); margin-bottom: 10px;
+.meta-row { font-size: .9rem; color: var(--mute); margin-bottom: 4px; }
+
+/* 修正所有表單、輸入框、下拉選單在深色瀏覽器下變黑的問題 */
+label, .stMarkdown label, [data-testid="stWidgetLabel"] p {
+  color: var(--ink) !important;
+  font-size: .95rem !important;
+  font-weight: 500 !important;
+}
+input, textarea,
+div[data-baseweb="input"] > div,
+div[data-baseweb="textarea"] > div,
+div[data-baseweb="select"] > div {
+  background-color: #FFFFFF !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+  border-radius: 8px !important;
+}
+div[data-baseweb="select"] span,
+div[data-baseweb="select"] div {
+  color: var(--ink) !important;
 }
 
-/* 估價結果大字框 */
+/* 修正按鈕白底黑字 / 主按鈕黑底白字（徹底解決文字隱形） */
+.stButton > button {
+  background: #FFFFFF !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--ink) !important;
+  border-radius: 8px !important;
+  padding: .45rem 1.1rem !important;
+  font-weight: 500 !important;
+}
+.stButton > button p {
+  color: var(--ink) !important;
+  font-size: .95rem !important;
+  margin: 0 !important;
+}
+.stButton > button:hover {
+  background: var(--band) !important;
+}
+.stButton > button[kind="primary"],
+.stButton > button[data-testid="stBaseButton-primary"],
+.stFormSubmitButton > button {
+  background: var(--ink) !important;
+  border-color: var(--ink) !important;
+  color: #FAF9F5 !important;
+}
+.stButton > button[kind="primary"] p,
+.stButton > button[data-testid="stBaseButton-primary"] p,
+.stFormSubmitButton > button p {
+  color: #FAF9F5 !important;
+}
+
+/* 修正 Expander 展開區塊變黑問題 */
+[data-testid="stExpander"] {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+[data-testid="stExpander"] summary {
+  background: #F2EFE9 !important;
+  color: var(--ink) !important;
+  padding: 10px 16px !important;
+}
+[data-testid="stExpander"] summary p {
+  color: var(--ink) !important;
+  font-size: .98rem !important;
+  font-weight: 600 !important;
+  margin: 0 !important;
+}
+[data-testid="stExpanderDetails"] {
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  padding: 14px 18px !important;
+}
+
+/* 內文段落統一清晰 */
+.stMarkdown p, .stMarkdown li {
+  color: var(--ink-2) !important;
+  font-size: 1rem !important;
+  line-height: 1.75 !important;
+}
+.stMarkdown strong { color: var(--ink) !important; }
+
+/* 估價結果框 */
 .price-box {
   background: var(--ink);
-  color: var(--bg);
+  color: #FAF9F5;
   border-radius: 14px;
-  padding: 28px 26px;
+  padding: 32px 26px;
   text-align: center;
+  box-shadow: 0 12px 28px rgba(26, 26, 26, 0.14);
 }
-.price-box .lbl { font-size: .95rem; letter-spacing: .16em; color: #CFCDC6; }
+.price-box .lbl { font-size: .92rem; letter-spacing: .16em; color: #CFCDC6; }
 .price-box .num {
-  font-family: var(--serif) !important; font-size: 2.6rem; font-weight: 700;
-  color: #F8F6F2; margin: 10px 0;
+  font-family: var(--serif) !important; font-size: 2.7rem; font-weight: 700;
+  color: #FAF9F5; margin: 12px 0;
 }
-.price-box .range { font-size: 1rem; color: #D5D0C6; }
-
-/* 區塊標題 */
-.sec-h {
-  font-family: var(--serif) !important; font-size: 1.75rem !important;
-  font-weight: 600 !important; color: var(--ink) !important; margin: 6px 0 4px 0 !important;
-}
-.sec-p { font-size: 1.05rem !important; color: var(--ink-2) !important; margin-bottom: 18px; }
-
-/* Streamlit 元件文字放大 */
-.stMarkdown p, .stMarkdown li {
-  font-size: 1.05rem !important; line-height: 1.8 !important; color: var(--ink-2);
-}
-.stButton > button {
-  border-radius: 8px;
-  font-size: .96rem !important;
-  padding: .5rem 1.1rem;
-  border: 1px solid var(--ink);
-  transition: all .2s ease;
-}
-.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"] {
-  background: var(--ink); color: var(--bg); border-color: var(--ink);
-}
-.stButton > button[kind="primary"]:hover, .stButton > button[data-testid="stBaseButton-primary"]:hover {
-  background: #333;
-}
-.stExpander {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
+.price-box .range { font-size: .98rem; color: #D5D0C6; }
 
 /* Footer */
 .site-footer {
   width: 100vw; position: relative; left: 50%; margin-left: -50vw; margin-top: 64px;
-  background: #1A1A1A; color: #CFCDC6; padding: 40px var(--pad); box-sizing: border-box;
+  background: #1A1A1A; color: #CFCDC6; padding: 38px var(--pad); box-sizing: border-box;
   display: flex; justify-content: space-between; flex-wrap: wrap; gap: 20px;
 }
-.site-footer p { margin: 6px 0 0 0; font-size: .92rem !important; color: #A9A79F; }
+.site-footer p { margin: 6px 0 0 0; font-size: .9rem !important; color: #A9A79F !important; }
+
+@media (max-width: 768px) {
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+}
 """
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
@@ -330,7 +418,7 @@ def init_state():
 init_state()
 
 # ============================================================
-# 4. 頁首與主視覺
+# 4. 頁首與數據總覽
 # ============================================================
 st.markdown(
     '<div class="top-brand">'
@@ -343,6 +431,12 @@ st.markdown(
     '<p>結合<strong>匿名投稿交流</strong>、<strong>跨領域聯名合作</strong>、'
     '<strong>透明委託估價</strong>與<strong>案件媒合追蹤</strong>。'
     '無論你想匿名尋求建議、尋找企劃夥伴，或是精準對接委託與報價，都在這裡完成。</p>'
+    '<div class="stats-row">'
+    f'<div class="stat-card"><div class="n">{len(st.session_state.posts)}</div><div class="l">匿名投稿作品</div></div>'
+    f'<div class="stat-card"><div class="n">{len(st.session_state.collabs)}</div><div class="l">聯名合作企劃</div></div>'
+    f'<div class="stat-card"><div class="n">{len(st.session_state.commissions)}</div><div class="l">進行中委託案件</div></div>'
+    '<div class="stat-card"><div class="n">NT$ 1,200+</div><div class="l">透明參考起價</div></div>'
+    '</div>'
     '</div>',
     unsafe_allow_html=True,
 )
@@ -351,10 +445,10 @@ st.markdown(
 # 5. 四大核心功能分頁
 # ============================================================
 tab1, tab2, tab3, tab4 = st.tabs([
-    "🎭 匿名投稿",
-    "🤝 聯名合作媒合",
-    "🧮 委託估價系統",
-    "📋 委託需求媒合",
+    "匿名投稿",
+    "聯名合作媒合",
+    "委託估價系統",
+    "委託需求媒合",
 ])
 
 # ------------------------------------------------------------
@@ -419,43 +513,54 @@ with tab1:
     for p in filtered_posts:
         avg_rate = f"{sum(p['ratings'])/len(p['ratings']):.1f}" if p["ratings"] else "尚無評分"
         tags_html = "".join(f'<span class="tag">#{esc(t)}</span>' for t in p["tags"])
-        st.markdown(
-            f'<div class="ui-card">'
-            f'<div class="meta-row">{esc(p["author_code"])} ｜ {esc(p["category"])} ｜ {esc(p["time"])}</div>'
-            f'<h3>{esc(p["title"])}</h3>'
-            f'<p>{esc(p["content"])}</p>'
-            f'<div>{tags_html}</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-        col_img, col_act = st.columns([1.2, 2])
-        with col_img:
-            if p["img"]:
-                st.image(p["img"], use_container_width=True)
-        with col_act:
-            b1, b2, b3 = st.columns([1, 1.5, 1])
-            if b1.button(f"❤️ 按讚 ({p['likes']})", key=f"like_{p['id']}"):
-                p["likes"] += 1
-                st.rerun()
-            b2.markdown(f"**平均評價：** ⭐ {avg_rate}（{len(p['ratings'])} 人評分）")
-            if p["mine"] and b3.button("🗑️ 刪除", key=f"del_{p['id']}"):
-                st.session_state.posts = [x for x in st.session_state.posts if x["id"] != p["id"]]
-                st.rerun()
 
-            r_col, rb_col = st.columns([2, 1])
-            rate_val = r_col.slider("給予匿名評價", 1.0, 5.0, 4.5, 0.5, key=f"rate_val_{p['id']}")
-            if rb_col.button("送出評分", key=f"rate_btn_{p['id']}"):
-                p["ratings"].append(rate_val)
-                st.rerun()
+        with st.container():
+            col_img, col_body = st.columns([1.05, 1.95], gap="large")
+            with col_img:
+                if p["img"]:
+                    st.markdown(
+                        f'<img class="post-img" src="{esc(p["img"])}" alt="{esc(p["title"])}" referrerpolicy="no-referrer">',
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.markdown('<div class="ui-card" style="text-align:center;color:#6E6C66;padding:60px 20px;">無附圖文字投稿</div>', unsafe_allow_html=True)
 
-            with st.expander(f"💬 匿名討論串（{len(p['comments'])} 則留言）"):
-                for cm in p["comments"]:
-                    st.markdown(f"**{esc(cm['by'])}：** {esc(cm['text'])}")
-                new_cm = st.text_input("留下匿名回饋", key=f"cm_in_{p['id']}", placeholder="寫下你的建議或鼓勵...")
-                if st.button("送出留言", key=f"cm_btn_{p['id']}") and new_cm.strip():
-                    p["comments"].append({"by": "匿名訪客", "text": new_cm.strip()})
+            with col_body:
+                st.markdown(
+                    f'<div class="ui-card">'
+                    f'<div class="meta-row">{esc(p["author_code"])} ｜ {esc(p["category"])} ｜ {esc(p["time"])}</div>'
+                    f'<h3>{esc(p["title"])}</h3>'
+                    f'<p>{esc(p["content"])}</p>'
+                    f'<div>{tags_html}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
+                b1, b2, b3 = st.columns([1.1, 1.8, 0.9])
+                if b1.button(f"按讚 ({p['likes']})", key=f"like_{p['id']}", use_container_width=True):
+                    p["likes"] += 1
                     st.rerun()
-        st.markdown("---")
+                b2.markdown(f"<div style='padding-top:8px;color:#3D3C38;'>⭐ 平均評價：<strong>{avg_rate}</strong>（{len(p['ratings'])} 人）</div>", unsafe_allow_html=True)
+                if p["mine"] and b3.button("刪除", key=f"del_{p['id']}", use_container_width=True):
+                    st.session_state.posts = [x for x in st.session_state.posts if x["id"] != p["id"]]
+                    st.rerun()
+
+                r_col, rb_col = st.columns([2.2, 1])
+                rate_val = r_col.slider("給予匿名評價", 1.0, 5.0, 4.5, 0.5, key=f"rate_val_{p['id']}")
+                with rb_col:
+                    st.write("")
+                    if st.button("送出評分", key=f"rate_btn_{p['id']}", use_container_width=True):
+                        p["ratings"].append(rate_val)
+                        st.rerun()
+
+                with st.expander(f"匿名討論串（{len(p['comments'])} 則留言）"):
+                    for cm in p["comments"]:
+                        st.markdown(f"**{esc(cm['by'])}：** {esc(cm['text'])}")
+                    new_cm = st.text_input("留下匿名回饋", key=f"cm_in_{p['id']}", placeholder="寫下你的建議或鼓勵...")
+                    if st.button("送出留言", key=f"cm_btn_{p['id']}", type="primary") and new_cm.strip():
+                        p["comments"].append({"by": "匿名訪客", "text": new_cm.strip()})
+                        st.rerun()
+        st.divider()
 
 # ------------------------------------------------------------
 # 功能 2：聯名合作媒合
@@ -504,14 +609,14 @@ with tab2:
             f'</div>',
             unsafe_allow_html=True,
         )
-        cc1, cc2 = st.columns([2, 1])
+        cc1, cc2 = st.columns([2, 1], gap="large")
         with cc1:
-            st.caption(f"目前合作進度：{cb['progress']}%")
+            st.markdown(f"**目前合作進度：{cb['progress']}%**")
             st.progress(cb["progress"] / 100)
             st.markdown(f"**已申請／參與名單：** {'、'.join(cb['applicants']) if cb['applicants'] else '尚無人申請'}")
         with cc2:
             app_name = st.text_input("你的暱稱與專長", key=f"cb_app_{cb['id']}", placeholder="例如：陳小華（動態）")
-            if st.button("送出合作申請", key=f"cb_btn_{cb['id']}") and app_name.strip():
+            if st.button("送出合作申請", key=f"cb_btn_{cb['id']}", type="primary") and app_name.strip():
                 cb["applicants"].append(app_name.strip())
                 st.success("已送出申請！")
                 st.rerun()
@@ -520,7 +625,7 @@ with tab2:
                 cb["progress"] = new_prog
                 cb["status"] = "已完成" if new_prog == 100 else ("進行中" if new_prog > 20 else "招募中")
                 st.rerun()
-        st.markdown("---")
+        st.divider()
 
 # ------------------------------------------------------------
 # 功能 3：委託估價系統
@@ -546,7 +651,6 @@ with tab3:
             "高解析輸出 / A4 印刷（300dpi，×1.25）",
             "大型海報 / A3 以上（×1.5）",
         ])
-        size_mult = {"標準": 1.0, "高解析": 1.25, "大型": 1.5}
         sm = 1.0 if "標準" in size_opt else (1.25 if "高解析" in size_opt else 1.5)
 
         complexity = st.select_slider("3. 畫面與角色複雜度", options=["簡約", "標準", "精緻", "高度複雜"], value="標準")
@@ -568,8 +672,7 @@ with tab3:
             "原始檔 PSD 交付（+1,000）": 1000,
         }
         addon_total = sum(addon_map[a] for a in addons)
-
-        rush = st.checkbox("⚡ 急件處理（7 日內交稿，總價 +30%）")
+        rush = st.checkbox("急件處理（7 日內交稿，總價 +30%）")
 
     subtotal = int(base_prices[work_type] * sm * comp_mult)
     after_usage = int(subtotal * usage_mult)
@@ -589,13 +692,16 @@ with tab3:
             unsafe_allow_html=True,
         )
         st.write("")
-        st.markdown("#### 報價明細")
         st.markdown(
-            f"- 基礎價格（{work_type}）：`NT$ {base_prices[work_type]:,}`\n"
-            f"- 尺寸與複雜度調整（×{sm} ×{comp_mult}）：`NT$ {subtotal:,}`\n"
-            f"- 授權範圍倍率（×{usage_mult}）：`NT$ {after_usage:,}`\n"
-            f"- 加購項目小計：`NT$ {addon_total:,}`\n"
-            f"- 急件費用（+30%）：`NT$ {rush_fee:,}`"
+            f'<div class="ui-card">'
+            f'<h3>報價明細</h3>'
+            f'<p>基礎價格（{esc(work_type)}）：<strong>NT$ {base_prices[work_type]:,}</strong><br>'
+            f'尺寸與複雜度調整（×{sm} ×{comp_mult}）：<strong>NT$ {subtotal:,}</strong><br>'
+            f'授權範圍倍率（×{usage_mult}）：<strong>NT$ {after_usage:,}</strong><br>'
+            f'加購項目小計：<strong>NT$ {addon_total:,}</strong><br>'
+            f'急件費用（+30%）：<strong>NT$ {rush_fee:,}</strong></p>'
+            f'</div>',
+            unsafe_allow_html=True,
         )
         st.caption("實際價格仍會依創作者資歷、畫風與排程略有浮動，此結果適合作為雙方議價起點。")
 
@@ -638,7 +744,6 @@ with tab4:
                 st.success("委託案件已發布！")
                 st.rerun()
 
-    # 風格與預算篩選
     fc1, fc2 = st.columns([1, 1])
     f_style = fc1.selectbox("依風格篩選", ["全部", "日系清透", "厚塗 / 水彩", "美式 / 歐美", "極簡 / 扁平", "不限"], key="cm_filter_style")
     f_min_budget = fc2.slider("只顯示最高預算至少為（TWD）", 0, 15000, 0, 500, key="cm_filter_budget")
@@ -657,13 +762,13 @@ with tab4:
             f'</div>',
             unsafe_allow_html=True,
         )
-        t_left, t_right = st.columns([1.2, 1.5])
+        t_left, t_right = st.columns([1.2, 1.5], gap="large")
         with t_left:
-            st.caption(f"訂單進度：{cm['status']}（{cm['progress']}%）")
+            st.markdown(f"**訂單進度：{cm['status']}（{cm['progress']}%）**")
             st.progress(cm["progress"] / 100)
             st.markdown(f"**申請接案藝術家：** {'、'.join(cm['applicants']) if cm['applicants'] else '尚無人申請'}")
             artist_name = st.text_input("藝術家名稱／連結", key=f"art_app_{cm['id']}", placeholder="例如：林子涵（作品集連結）")
-            if st.button("申請接案", key=f"art_btn_{cm['id']}") and artist_name.strip():
+            if st.button("申請接案", key=f"art_btn_{cm['id']}", type="primary") and artist_name.strip():
                 cm["applicants"].append(artist_name.strip())
                 if cm["status"] == "待接案":
                     cm["status"] = "媒合中"
@@ -680,16 +785,16 @@ with tab4:
                 st.rerun()
 
         with t_right:
-            with st.expander(f"✉️ 委託者與藝術家私訊（{len(cm['messages'])} 則）", expanded=False):
+            with st.expander(f"委託者與藝術家私訊（{len(cm['messages'])} 則）", expanded=False):
                 for m in cm["messages"]:
                     st.markdown(f"**{esc(m['sender'])}：** {esc(m['text'])}")
                 ms1, ms2 = st.columns([1, 2.2])
                 sender = ms1.selectbox("身分", ["藝術家", "委託者"], key=f"ms_role_{cm['id']}")
                 mtxt = ms2.text_input("訊息內容", key=f"ms_txt_{cm['id']}", placeholder="討論細節、報價或交稿時間...")
-                if st.button("傳送私訊", key=f"ms_btn_{cm['id']}") and mtxt.strip():
+                if st.button("傳送私訊", key=f"ms_btn_{cm['id']}", type="primary") and mtxt.strip():
                     cm["messages"].append({"sender": sender, "text": mtxt.strip()})
                     st.rerun()
-        st.markdown("---")
+        st.divider()
 
 # ============================================================
 # 6. Footer
