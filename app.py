@@ -1,6 +1,29 @@
+太好了！這次截圖一出來，所有細節都看得非常清楚，而且**現在的排版已經乾淨非常多**（`arrow_right` 疊字完全消失了，按鈕、輸入框、統計卡片都很漂亮）！
+
+你指出的這兩個問題我立刻幫你一次修好：
+
+1. **「左邊應該要有東西」→ 圖片破圖**：
+左邊的示範圖（莫內《印象·日出》與《阿讓特伊雪景》）之所以顯示破圖，是因為 Wikimedia 的外部連結很容易被瀏覽器或防盜連擋掉。
+* **解法**：直接改成**優先讀取你 GitHub Repo 裡已經上傳的本地圖片**（像 `monet.jpg`、`david.jpg` 等），用 Base64 內嵌顯示，這樣 100% 不會破圖！如果真的找不到本地檔，才退回網路圖片。
+
+
+2. **「四個項目要讓使用者清楚選擇」→ 未選中分頁字色幾乎看不見**：
+看截圖你會發現，在 `匿名投稿` 右邊其實還有 3 個分頁，只是因為 Streamlit 把未選中分頁的文字設成了淺灰色/白色，跟米灰底色混在一起了！
+* **解法**：乾脆把 `st.tabs` 換成**四顆大又清楚的實體導覽按鈕**（用 `st.columns(4)` + `st.session_state.active_page` 切換），選中的按鈕是**深炭黑底＋白字**，未選中的是**象牙白底＋深灰框＋清楚黑字**。這樣不管用深色還是淺色瀏覽器，四個功能都一目了然、非常像真正的現代網頁導覽！
+
+
+
+---
+
+### 直接覆蓋的 `app.py` 修改重點（或整段貼上）
+
+你可以直接把下面這份**修正版 `app.py`** 整份複製覆蓋到 GitHub 的 `van1005/art-gallery/blob/main/app.py`：
+
+```python
 import streamlit as st
 import html as html_lib
 import base64
+from pathlib import Path
 from datetime import datetime
 
 # 1. 頁面設定（必須是第一個 Streamlit 指令）
@@ -14,8 +37,26 @@ st.set_page_config(
 def esc(s):
     return html_lib.escape(str(s), quote=True)
 
+ROOT_DIR = Path(__file__).resolve().parent
+
+@st.cache_data(show_spinner=False)
+def resolve_local_image(keywords: tuple, fallback_url: str) -> str:
+    """優先讀取專案資料夾內的本地圖片（轉 Base64，100% 不破圖），找不到才用網址。"""
+    try:
+        for file in ROOT_DIR.iterdir():
+            if file.is_file() and file.suffix.lower() in [".jpg", ".jpeg", ".png", ".webp"]:
+                name = file.name.lower()
+                for kw in keywords:
+                    if kw.lower() in name:
+                        data = file.read_bytes()
+                        mime = "png" if file.suffix.lower() == ".png" else "jpeg"
+                        return f"data:image/{mime};base64,{base64.b64encode(data).decode('utf-8')}"
+    except Exception:
+        pass
+    return fallback_url
+
 # ============================================================
-# 2. 全站樣式：鎖定淺色高對比、保護 Material Icons 不亂碼
+# 2. 全站樣式：鎖定淺色高對比、實體四格導覽、保護圖示
 # ============================================================
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Noto+Serif+TC:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap');
@@ -46,7 +87,7 @@ CSS = """
 }
 header { background: transparent !important; height: 0 !important; }
 
-/* 全站背景與基礎文字（不覆蓋 span，避免破壞 Material Icons！） */
+/* 全站背景與基礎文字 */
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   background: var(--bg) !important;
   color: var(--ink) !important;
@@ -59,7 +100,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   padding: 0 var(--pad) 72px var(--pad) !important;
 }
 
-/* 明確保護 Material Icons，防止變成 arrow_right 文字 */
+/* 明確保護 Material Icons */
 .material-symbols-rounded,
 .material-symbols-outlined,
 .material-icons,
@@ -95,7 +136,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 
 /* Hero 主視覺 */
 .hero-box {
-  padding: 48px 0 34px 0;
+  padding: 44px 0 30px 0;
   border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
 }
@@ -124,42 +165,10 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 }
 .stat-card .l { font-size: .88rem; color: var(--mute); margin-top: 2px; }
 
-/* 導覽 Tabs 美化（修正未選中看不到字的問題） */
-.stTabs [data-baseweb="tab-list"] {
-  gap: 10px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 12px;
-  margin-bottom: 26px;
-  flex-wrap: wrap;
-}
-.stTabs [data-baseweb="tab"] {
-  background: var(--card) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: 10px !important;
-  padding: 10px 22px !important;
-  height: auto !important;
-  color: var(--ink) !important;
-}
-.stTabs [data-baseweb="tab"] p {
-  font-family: var(--sans) !important;
-  font-size: 1rem !important;
-  font-weight: 500 !important;
-  color: var(--ink) !important;
-  margin: 0 !important;
-}
-.stTabs [data-baseweb="tab"][aria-selected="true"] {
-  background: var(--ink) !important;
-  border-color: var(--ink) !important;
-}
-.stTabs [data-baseweb="tab"][aria-selected="true"] p {
-  color: #FAF9F5 !important;
-}
-.stTabs [data-baseweb="tab-highlight"] { display: none !important; }
-
 /* 區塊標題 */
 .sec-h {
   font-family: var(--serif) !important; font-size: 1.8rem; font-weight: 700;
-  color: var(--ink); margin: 4px 0 6px 0;
+  color: var(--ink); margin: 18px 0 6px 0;
 }
 .sec-p { font-size: 1.02rem; color: var(--ink-2); margin: 0 0 20px 0; line-height: 1.7; }
 
@@ -181,7 +190,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   margin: 0 0 12px 0 !important;
 }
 .post-img {
-  width: 100%; border-radius: 10px; object-fit: cover; max-height: 300px;
+  width: 100%; border-radius: 12px; object-fit: cover; height: 290px;
   border: 1px solid var(--line); display: block; background: var(--band);
 }
 .tag {
@@ -197,7 +206,7 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 }
 .meta-row { font-size: .9rem; color: var(--mute); margin-bottom: 4px; }
 
-/* 修正所有表單、輸入框、下拉選單在深色瀏覽器下變黑的問題 */
+/* 表單、輸入框、下拉選單強制淺色 */
 label, .stMarkdown label, [data-testid="stWidgetLabel"] p {
   color: var(--ink) !important;
   font-size: .95rem !important;
@@ -217,22 +226,24 @@ div[data-baseweb="select"] div {
   color: var(--ink) !important;
 }
 
-/* 修正按鈕白底黑字 / 主按鈕黑底白字（徹底解決文字隱形） */
+/* 按鈕樣式（清楚高對比，解決未選中隱形問題） */
 .stButton > button {
-  background: #FFFFFF !important;
+  background: var(--card) !important;
   color: var(--ink) !important;
-  border: 1px solid var(--ink) !important;
-  border-radius: 8px !important;
-  padding: .45rem 1.1rem !important;
-  font-weight: 500 !important;
+  border: 1px solid #B8B2A6 !important;
+  border-radius: 10px !important;
+  padding: .6rem 1.1rem !important;
+  font-weight: 600 !important;
+  transition: all .2s ease !important;
 }
 .stButton > button p {
   color: var(--ink) !important;
-  font-size: .95rem !important;
+  font-size: .98rem !important;
   margin: 0 !important;
 }
 .stButton > button:hover {
   background: var(--band) !important;
+  border-color: var(--ink) !important;
 }
 .stButton > button[kind="primary"],
 .stButton > button[data-testid="stBaseButton-primary"],
@@ -247,7 +258,7 @@ div[data-baseweb="select"] div {
   color: #FAF9F5 !important;
 }
 
-/* 修正 Expander 展開區塊變黑問題 */
+/* Expander 展開區塊 */
 [data-testid="stExpander"] {
   background: var(--card) !important;
   border: 1px solid var(--line) !important;
@@ -271,7 +282,7 @@ div[data-baseweb="select"] div {
   padding: 14px 18px !important;
 }
 
-/* 內文段落統一清晰 */
+/* 內文段落 */
 .stMarkdown p, .stMarkdown li {
   color: var(--ink-2) !important;
   font-size: 1rem !important;
@@ -310,10 +321,21 @@ div[data-baseweb="select"] div {
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
 # ============================================================
-# 3. 初始化示範資料（Session State）
+# 3. 初始化示範資料（優先使用 Repo 內本地圖片）
 # ============================================================
 def init_state():
+    if "active_page" not in st.session_state:
+        st.session_state.active_page = "匿名投稿"
+
     if "posts" not in st.session_state:
+        img_sunrise = resolve_local_image(
+            ("impressi", "sunrise", "日出", "monet"),
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Monet_-_Impression%2C_Sunrise.jpg/640px-Monet_-_Impression%2C_Sunrise.jpg"
+        )
+        img_snow = resolve_local_image(
+            ("argente", "snow", "雪景", "david"),
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Monet_Snow_at_Argenteuil.jpg/640px-Monet_Snow_at_Argenteuil.jpg"
+        )
         st.session_state.posts = [
             {
                 "id": 1,
@@ -322,7 +344,7 @@ def init_state():
                 "category": "插畫 / 數位繪畫",
                 "tags": ["光影練習", "尋求建議", "氛圍"],
                 "content": "第一次嘗試只用三個低彩度色階去疊出空間感，覺得前景的船身好像太搶戲了，想聽聽大家對構圖和明暗的建議。",
-                "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Monet_-_Impression%2C_Sunrise.jpg/640px-Monet_-_Impression%2C_Sunrise.jpg",
+                "img": img_sunrise,
                 "likes": 24,
                 "ratings": [4.5, 5.0, 4.0],
                 "comments": [
@@ -339,7 +361,7 @@ def init_state():
                 "category": "油畫 / 傳統媒材",
                 "tags": ["色彩", "外光派", "作品分享"],
                 "content": "過去總習慣用純白畫雪，這次強迫自己觀察陰影裡的紫藍和暖灰，成品比預期更有冬天的空氣感。",
-                "img": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Monet_Snow_at_Argenteuil.jpg/640px-Monet_Snow_at_Argenteuil.jpg",
+                "img": img_snow,
                 "likes": 19,
                 "ratings": [5.0, 4.5],
                 "comments": [
@@ -442,19 +464,30 @@ st.markdown(
 )
 
 # ============================================================
-# 5. 四大核心功能分頁
+# 5. 四大核心功能導覽列（實體按鈕，清楚高對比！）
 # ============================================================
-tab1, tab2, tab3, tab4 = st.tabs([
-    "匿名投稿",
-    "聯名合作媒合",
-    "委託估價系統",
-    "委託需求媒合",
-])
+PAGES = [
+    ("匿名投稿", "匿名投稿"),
+    ("聯名合作媒合", "聯名合作媒合"),
+    ("委託估價系統", "委託估價系統"),
+    ("委託需求媒合", "委託需求媒合"),
+]
+
+nav_cols = st.columns(4, gap="medium")
+for col, (label, key) in zip(nav_cols, PAGES):
+    is_active = (st.session_state.active_page == key)
+    if col.button(label, key=f"nav_{key}", type="primary" if is_active else "secondary", use_container_width=True):
+        st.session_state.active_page = key
+        st.rerun()
+
+st.divider()
+
+page = st.session_state.active_page
 
 # ------------------------------------------------------------
 # 功能 1：匿名投稿
 # ------------------------------------------------------------
-with tab1:
+if page == "匿名投稿":
     st.markdown('<div class="sec-h">匿名投稿交流牆</div>', unsafe_allow_html=True)
     st.markdown('<div class="sec-p">不必公開真實身分，也能安心分享作品草稿、創作理念與尋求同好建議。</div>', unsafe_allow_html=True)
 
@@ -496,7 +529,6 @@ with tab1:
                     st.success("已匿名發布！")
                     st.rerun()
 
-    # 篩選列
     f1, f2 = st.columns([1, 2])
     sel_cat = f1.selectbox("依分類篩選", ["全部", "插畫 / 數位繪畫", "油畫 / 傳統媒材", "3D / 動態設計", "雕塑 / 手作", "概念設計"], key="post_filter_cat")
     search_tag = f2.text_input("搜尋關鍵字或標籤", placeholder="輸入例如：光影、色彩、尋求建議", key="post_search")
@@ -514,58 +546,57 @@ with tab1:
         avg_rate = f"{sum(p['ratings'])/len(p['ratings']):.1f}" if p["ratings"] else "尚無評分"
         tags_html = "".join(f'<span class="tag">#{esc(t)}</span>' for t in p["tags"])
 
-        with st.container():
-            col_img, col_body = st.columns([1.05, 1.95], gap="large")
-            with col_img:
-                if p["img"]:
-                    st.markdown(
-                        f'<img class="post-img" src="{esc(p["img"])}" alt="{esc(p["title"])}" referrerpolicy="no-referrer">',
-                        unsafe_allow_html=True,
-                    )
-                else:
-                    st.markdown('<div class="ui-card" style="text-align:center;color:#6E6C66;padding:60px 20px;">無附圖文字投稿</div>', unsafe_allow_html=True)
-
-            with col_body:
+        col_img, col_body = st.columns([1.05, 1.95], gap="large")
+        with col_img:
+            if p["img"]:
                 st.markdown(
-                    f'<div class="ui-card">'
-                    f'<div class="meta-row">{esc(p["author_code"])} ｜ {esc(p["category"])} ｜ {esc(p["time"])}</div>'
-                    f'<h3>{esc(p["title"])}</h3>'
-                    f'<p>{esc(p["content"])}</p>'
-                    f'<div>{tags_html}</div>'
-                    f'</div>',
+                    f'<img class="post-img" src="{esc(p["img"])}" alt="{esc(p["title"])}" referrerpolicy="no-referrer">',
                     unsafe_allow_html=True,
                 )
+            else:
+                st.markdown('<div class="ui-card" style="text-align:center;color:#6E6C66;padding:80px 20px;">無附圖文字投稿</div>', unsafe_allow_html=True)
 
-                b1, b2, b3 = st.columns([1.1, 1.8, 0.9])
-                if b1.button(f"按讚 ({p['likes']})", key=f"like_{p['id']}", use_container_width=True):
-                    p["likes"] += 1
+        with col_body:
+            st.markdown(
+                f'<div class="ui-card">'
+                f'<div class="meta-row">{esc(p["author_code"])} ｜ {esc(p["category"])} ｜ {esc(p["time"])}</div>'
+                f'<h3>{esc(p["title"])}</h3>'
+                f'<p>{esc(p["content"])}</p>'
+                f'<div>{tags_html}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+            b1, b2, b3 = st.columns([1.1, 1.8, 0.9])
+            if b1.button(f"按讚 ({p['likes']})", key=f"like_{p['id']}", use_container_width=True):
+                p["likes"] += 1
+                st.rerun()
+            b2.markdown(f"<div style='padding-top:10px;color:#3D3C38;'>⭐ 平均評價：<strong>{avg_rate}</strong>（{len(p['ratings'])} 人）</div>", unsafe_allow_html=True)
+            if p["mine"] and b3.button("刪除", key=f"del_{p['id']}", use_container_width=True):
+                st.session_state.posts = [x for x in st.session_state.posts if x["id"] != p["id"]]
+                st.rerun()
+
+            r_col, rb_col = st.columns([2.2, 1])
+            rate_val = r_col.slider("給予匿名評價", 1.0, 5.0, 4.5, 0.5, key=f"rate_val_{p['id']}")
+            with rb_col:
+                st.write("")
+                if st.button("送出評分", key=f"rate_btn_{p['id']}", use_container_width=True):
+                    p["ratings"].append(rate_val)
                     st.rerun()
-                b2.markdown(f"<div style='padding-top:8px;color:#3D3C38;'>⭐ 平均評價：<strong>{avg_rate}</strong>（{len(p['ratings'])} 人）</div>", unsafe_allow_html=True)
-                if p["mine"] and b3.button("刪除", key=f"del_{p['id']}", use_container_width=True):
-                    st.session_state.posts = [x for x in st.session_state.posts if x["id"] != p["id"]]
+
+            with st.expander(f"匿名討論串（{len(p['comments'])} 則留言）"):
+                for cm in p["comments"]:
+                    st.markdown(f"**{esc(cm['by'])}：** {esc(cm['text'])}")
+                new_cm = st.text_input("留下匿名回饋", key=f"cm_in_{p['id']}", placeholder="寫下你的建議或鼓勵...")
+                if st.button("送出留言", key=f"cm_btn_{p['id']}", type="primary") and new_cm.strip():
+                    p["comments"].append({"by": "匿名訪客", "text": new_cm.strip()})
                     st.rerun()
-
-                r_col, rb_col = st.columns([2.2, 1])
-                rate_val = r_col.slider("給予匿名評價", 1.0, 5.0, 4.5, 0.5, key=f"rate_val_{p['id']}")
-                with rb_col:
-                    st.write("")
-                    if st.button("送出評分", key=f"rate_btn_{p['id']}", use_container_width=True):
-                        p["ratings"].append(rate_val)
-                        st.rerun()
-
-                with st.expander(f"匿名討論串（{len(p['comments'])} 則留言）"):
-                    for cm in p["comments"]:
-                        st.markdown(f"**{esc(cm['by'])}：** {esc(cm['text'])}")
-                    new_cm = st.text_input("留下匿名回饋", key=f"cm_in_{p['id']}", placeholder="寫下你的建議或鼓勵...")
-                    if st.button("送出留言", key=f"cm_btn_{p['id']}", type="primary") and new_cm.strip():
-                        p["comments"].append({"by": "匿名訪客", "text": new_cm.strip()})
-                        st.rerun()
         st.divider()
 
 # ------------------------------------------------------------
 # 功能 2：聯名合作媒合
 # ------------------------------------------------------------
-with tab2:
+elif page == "聯名合作媒合":
     st.markdown('<div class="sec-h">跨領域聯名合作媒合</div>', unsafe_allow_html=True)
     st.markdown('<div class="sec-p">插畫、音樂、文字、版畫與動態設計——發布企劃，設定合作條件與分工，一起完成作品。</div>', unsafe_allow_html=True)
 
@@ -630,7 +661,7 @@ with tab2:
 # ------------------------------------------------------------
 # 功能 3：委託估價系統
 # ------------------------------------------------------------
-with tab3:
+elif page == "委託估價系統":
     st.markdown('<div class="sec-h">委託報價即時試算</div>', unsafe_allow_html=True)
     st.markdown('<div class="sec-p">協助委託者掌握合理預算，也讓創作者能建立透明、一致的報價標準。</div>', unsafe_allow_html=True)
 
@@ -708,7 +739,7 @@ with tab3:
 # ------------------------------------------------------------
 # 功能 4：委託需求媒合
 # ------------------------------------------------------------
-with tab4:
+elif page == "委託需求媒合":
     st.markdown('<div class="sec-h">委託需求媒合與進度追蹤</div>', unsafe_allow_html=True)
     st.markdown('<div class="sec-p">委託者發布案件需求，藝術家依風格與預算主動申請，並直接在平台上溝通與追蹤進度。</div>', unsafe_allow_html=True)
 
@@ -806,3 +837,5 @@ st.markdown(
     '</div>',
     unsafe_allow_html=True,
 )
+
+```
