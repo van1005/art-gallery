@@ -1,413 +1,242 @@
 import streamlit as st
 import streamlit.components.v1 as components
+import html as html_lib
 import json
 import base64
-import urllib.request
-import urllib.parse
+import re
 from pathlib import Path
 
-# 1. 頁面全域設定（必須是第一個 Streamlit 指令）
+# 1. 頁面設定（必須是第一個 Streamlit 指令）
 st.set_page_config(
-    page_title="跨時代全球藝術家作品與生命歷程互動圖譜",
+    page_title="痕跡與靈魂｜跨時代藝術家作品與生命歷程圖譜",
     page_icon="🎨",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
+def esc(s):
+    return html_lib.escape(str(s), quote=True)
+
 # ============================================================
-# 網站外觀（樣式、導覽列、主視覺、頁尾）
+# 2. 全站樣式：美術館米白、襯線標題、極簡線條
 # ============================================================
 CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@300;400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Noto+Serif+TC:wght@400;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
 
 :root {
-  --bg: #1B2630;
-  --bg-2: #25333E;
-  --panel: #2F3E4A;
-  --blue: #547791;
-  --sky: #B9D9F6;
-  --cream: #E2E1B5;
-  --gold: #B7B082;
-  --rust: #AA5D4C;
+  --bg: #F9F8F6;
+  --band: #F2F0EB;
+  --ink: #1A1A1A;
+  --ink-2: #4A4A47;
+  --mute: #8A8984;
+  --line: #E1DED7;
+  --accent: #8C3B2E;
+  --pad: clamp(20px, 5.5vw, 84px);
+  --nav-h: 68px;
+  --serif: 'Playfair Display', 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif;
+  --sans: 'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  color-scheme: light;
 }
 
-#MainMenu, footer, header[data-testid="stHeader"],
-[data-testid="stToolbar"], [data-testid="stDecoration"],
-[data-testid="stStatusWidget"], [data-testid="stSidebar"],
-[data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {
+/* ---------- 1. 隱藏 Streamlit 的所有「工具感」 ---------- */
+#MainMenu, footer, header[data-testid="stHeader"], [data-testid="stToolbar"],
+[data-testid="stDecoration"], [data-testid="stStatusWidget"], [data-testid="stSidebar"],
+[data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"],
+[data-testid="stAppDeployButton"], .stDeployButton, [class*="viewerBadge"],
+[data-testid="stHeaderActionElements"] {
   display: none !important;
 }
+header { background: transparent !important; height: 0 !important; }
 
-.stApp {
-  background:
-    radial-gradient(1200px 500px at 50% -10%, rgba(84,119,145,.35), transparent 70%),
-    linear-gradient(180deg, var(--bg) 0%, #141C23 100%);
-  font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
-  color: var(--cream);
-  overflow-x: hidden;
-}
-.block-container {
-  max-width: 1240px !important;
-  padding: 0 28px 40px 28px !important;
+.stApp { background: var(--bg); color: var(--ink); font-family: var(--sans); }
+.stApp, [data-testid="stMain"] { overflow-x: hidden; }
+.block-container, [data-testid="stMainBlockContainer"] {
+  max-width: 1360px !important;
+  padding: 0 var(--pad) 0 var(--pad) !important;
 }
 html { scroll-behavior: smooth; }
+::selection { background: #1A1A1A; color: #F9F8F6; }
+.anchor { scroll-margin-top: calc(var(--nav-h) + 12px); height: 0; }
 
+/* ---------- 2. 置頂導覽列 ---------- */
 .site-nav {
-  position: sticky; top: 0; z-index: 999;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000; height: var(--nav-h);
   display: flex; align-items: center; justify-content: space-between;
-  margin: 0 -28px 0 -28px; padding: 14px 32px;
-  background: rgba(20,28,35,.82);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(185,217,246,.18);
+  padding: 0 var(--pad); box-sizing: border-box;
+  background: rgba(249,248,246,.9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
 }
 .site-nav .brand {
-  font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 1.15rem;
-  letter-spacing: 2px; color: var(--sky);
+  font-family: var(--sans); font-weight: 600; font-size: .95rem; letter-spacing: .28em;
+  color: var(--ink) !important; text-decoration: none; text-transform: uppercase;
 }
-.site-nav .brand span { color: var(--rust); }
-.site-nav .links a {
-  color: var(--cream); text-decoration: none; margin-left: 26px;
-  font-size: .95rem; letter-spacing: 1px; padding-bottom: 3px;
-  border-bottom: 2px solid transparent; transition: all .2s;
+.site-nav .brand small { font-weight: 400; letter-spacing: .12em; color: var(--mute); margin-left: 12px; font-size: .78rem; }
+.site-nav nav a {
+  color: var(--ink) !important; text-decoration: none; margin-left: 34px; font-size: .86rem;
+  letter-spacing: .14em; padding-bottom: 4px; border-bottom: 1px solid transparent; transition: border-color .25s;
 }
-.site-nav .links a:hover { color: var(--sky); border-bottom-color: var(--rust); }
+.site-nav nav a:hover { border-bottom-color: var(--ink); }
 
+/* ---------- 3. Hero ---------- */
 .hero {
-  margin: 0 -28px 34px -28px; padding: 84px 32px 70px 32px; text-align: center;
-  background:
-    linear-gradient(180deg, rgba(27,38,48,.35), var(--bg) 100%),
-    radial-gradient(700px 300px at 20% 30%, rgba(170,93,76,.32), transparent 70%),
-    radial-gradient(700px 320px at 80% 20%, rgba(84,119,145,.45), transparent 70%);
+  width: 100vw; position: relative; left: 50%; margin-left: -50vw;
+  background: var(--band); border-bottom: 1px solid var(--line);
+  padding: calc(var(--nav-h) + clamp(48px, 8vw, 110px)) 0 clamp(56px, 8vw, 110px) 0; box-sizing: border-box;
 }
-.hero.compact { padding: 38px 32px 30px 32px; margin-bottom: 22px; }
-.hero .eyebrow {
-  display: inline-block; font-size: .8rem; letter-spacing: 4px; color: var(--gold);
-  border: 1px solid rgba(183,176,130,.5); padding: 5px 16px; border-radius: 30px;
-  margin-bottom: 22px;
+.hero-in {
+  max-width: 1360px; margin: 0 auto; padding: 0 var(--pad); box-sizing: border-box;
+  display: grid; grid-template-columns: 1.05fr .95fr; gap: clamp(32px, 6vw, 88px); align-items: center;
 }
+.eyebrow { font-size: .74rem; letter-spacing: .26em; text-transform: uppercase; color: var(--mute); font-weight: 500; }
 .hero h1 {
-  font-family: 'Noto Serif TC', serif; font-weight: 900; letter-spacing: 3px;
-  font-size: clamp(2rem, 4.6vw, 3.5rem); line-height: 1.25; margin: 0 0 16px 0;
-  background: linear-gradient(135deg, #FFFFFF 0%, var(--sky) 45%, var(--blue) 100%);
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  font-family: var(--serif) !important; font-weight: 500 !important; color: var(--ink) !important;
+  font-size: clamp(2.8rem, 6.4vw, 5.6rem) !important; line-height: 1.08 !important; letter-spacing: .02em;
+  margin: 18px 0 14px 0 !important; padding: 0 !important;
 }
-.hero.compact h1 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
-.hero p { color: var(--gold); font-size: 1.1rem; letter-spacing: 1.5px; margin: 0; }
-.hero .stats { display: flex; justify-content: center; gap: 46px; margin-top: 34px; }
-.hero .stats div b { display: block; font-size: 1.8rem; color: var(--sky); font-family: 'Noto Serif TC', serif; }
-.hero .stats div span { font-size: .85rem; color: var(--cream); opacity: .8; letter-spacing: 2px; }
-
-.section-title {
-  font-family: 'Noto Serif TC', serif; font-size: 1.5rem; font-weight: 700;
-  color: var(--sky); letter-spacing: 2px; margin: 8px 0 4px 0;
-  padding-left: 14px; border-left: 4px solid var(--rust);
+.hero .sub { font-family: var(--serif); font-size: clamp(1.05rem, 1.7vw, 1.4rem); color: var(--ink-2); margin: 0 0 26px 0; letter-spacing: .04em; }
+.hero .lede { max-width: 520px; color: var(--ink-2); line-height: 2; font-size: 1rem; margin: 0 0 38px 0; }
+.ghost-btn {
+  display: inline-block; padding: 14px 30px; border: 1px solid var(--ink); color: var(--ink) !important;
+  text-decoration: none; font-size: .84rem; letter-spacing: .2em; transition: all .3s ease;
 }
-.section-sub { color: var(--gold); font-size: .95rem; margin: 0 0 14px 18px; }
-
-.stTextInput input {
-  background: rgba(255,255,255,.06) !important; color: var(--cream) !important;
-  border: 1px solid rgba(185,217,246,.35) !important; border-radius: 30px !important;
-  padding: 12px 20px !important; font-size: 1rem !important;
+.ghost-btn:hover { background: var(--ink); color: var(--bg) !important; }
+.hero-art .frame {
+  background: #fff; padding: clamp(10px, 1.6vw, 20px); box-shadow: 0 30px 60px rgba(26,26,26,.14);
 }
-.stTextInput input:focus { border-color: var(--sky) !important; box-shadow: 0 0 0 3px rgba(185,217,246,.18) !important; }
-.stTextInput label p, .stSelectbox label p { color: var(--cream) !important; font-size: .95rem !important; }
+.hero-art img { display: block; width: 100%; height: auto; max-height: 520px; object-fit: contain; background: #EFEDE8; }
+.hero-art .cap { margin-top: 16px; font-size: .84rem; color: var(--mute); }
+.hero-art .cap b { color: var(--ink); font-weight: 600; margin-right: 10px; }
 
-div[data-baseweb="select"] > div {
-  background-color: rgba(255,255,255,.06) !important;
-  border: 1px solid rgba(185,217,246,.35) !important;
-  border-radius: 20px !important;
-  color: var(--cream) !important;
+/* ---------- 4. 區塊標題 ---------- */
+.sec { padding: clamp(56px, 8vw, 110px) 0 8px 0; }
+.sec-title {
+  font-family: var(--serif); font-weight: 500; font-size: clamp(1.8rem, 3.4vw, 2.8rem);
+  line-height: 1.2; margin: 10px 0 12px 0; color: var(--ink);
 }
+.sec-sub { color: var(--ink-2); max-width: 640px; line-height: 1.9; font-size: 1rem; margin: 0; }
 
+/* ---------- 5. 篩選按鈕（Ghost / 實心） ---------- */
 .stButton > button {
-  background: transparent; color: var(--cream);
-  border: 1px solid rgba(185,217,246,.45); border-radius: 30px;
-  padding: 8px 14px; font-weight: 500; letter-spacing: 1px; transition: all .25s;
+  background: transparent; color: var(--ink); border: 1px solid var(--ink); border-radius: 0;
+  font-family: var(--sans); font-size: .84rem; letter-spacing: .14em; padding: .5rem 1rem; min-height: 0;
+  transition: all .25s ease; box-shadow: none;
 }
-.stButton > button:hover {
-  background: var(--rust); border-color: var(--rust); color: #fff;
-  transform: translateY(-2px); box-shadow: 0 8px 20px rgba(170,93,76,.4);
+.stButton > button p { color: inherit !important; font-family: var(--sans) !important; font-size: .84rem !important; letter-spacing: .14em; }
+.stButton > button:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.stButton > button:focus:not(:active) { border-color: var(--ink); color: var(--ink); }
+.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"] {
+  background: var(--ink); color: var(--bg); border-color: var(--ink);
 }
-.stButton > button:focus:not(:active) { border-color: var(--sky); color: var(--sky); }
+.stButton > button[kind="primary"]:hover, .stButton > button[data-testid="stBaseButton-primary"]:hover { background: #3a3a38; }
 
-.artwork-card { text-align: center; margin-bottom: 14px; }
-.artwork-card img {
-  max-width: 100%; border-radius: 10px; border: 1px solid rgba(185,217,246,.3);
-  box-shadow: 0 10px 30px rgba(0,0,0,.55); transition: transform .35s;
+/* ---------- 6. 作品展示：CSS Grid ---------- */
+.grid-head { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid var(--ink); padding-top: 14px; margin: 44px 0 36px 0; }
+.grid-head span { font-size: .8rem; letter-spacing: .2em; color: var(--mute); text-transform: uppercase; }
+.gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 64px 40px; }
+.work-media {
+  position: relative; overflow: hidden; aspect-ratio: 4 / 5; background: #EFEDE8;
+  display: flex; align-items: center; justify-content: center; transition: box-shadow .4s ease;
 }
-.artwork-card img:hover { transform: scale(1.025); }
-.artwork-card .t { font-weight: 700; color: var(--cream); margin-top: 10px; }
-.artwork-card .d { font-size: .95rem; color: var(--sky); margin-top: 4px; line-height: 1.7; }
-
-.stTabs [data-baseweb="tab-list"] { gap: 6px; border-bottom: 1px solid rgba(185,217,246,.2); overflow-x: auto; }
-.stTabs [data-baseweb="tab"] { color: var(--cream); border-radius: 10px 10px 0 0; padding: 8px 16px; }
-.stTabs [aria-selected="true"] { color: var(--sky) !important; background: rgba(84,119,145,.25); }
-.stTabs [data-baseweb="tab-highlight"] { background-color: var(--rust) !important; }
-.stTabs [data-baseweb="tab-panel"] a { color: var(--sky) !important; }
-div[data-testid="stAlert"] {
-  background: rgba(84,119,145,.22); border: 1px solid rgba(185,217,246,.25); border-radius: 12px;
+.work-media img {
+  width: 100%; height: 100%; object-fit: contain; padding: 7%; box-sizing: border-box; display: block;
+  transition: transform .4s ease;
 }
-hr { border-color: rgba(185,217,246,.14) !important; }
-iframe { border-radius: 14px; }
-iframe[srcdoc] { width: 100% !important; border: 0; }
+.work-card:hover .work-media { box-shadow: 0 24px 48px rgba(26,26,26,.16); }
+.work-card:hover .work-media img { transform: scale(1.03); }
+.work-over {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 20px 18px 20px; color: #fff;
+  font-size: .86rem; line-height: 1.75; background: linear-gradient(transparent, rgba(26,26,26,.82));
+  opacity: 0; transform: translateY(10px); transition: all .4s ease;
+}
+.work-card:hover .work-over { opacity: 1; transform: none; }
+.work-label { padding-top: 16px; }
+.work-label .t { font-weight: 700; font-size: 1rem; color: var(--ink); line-height: 1.5; }
+.work-label .m { font-size: .84rem; color: var(--mute); margin-top: 4px; letter-spacing: .04em; }
+@media (hover: none) { .work-over { display: none; } }
 
+/* ---------- 7. 藝術家介紹 ---------- */
+.artist-head h2 {
+  font-family: var(--serif) !important; font-weight: 500 !important; font-size: clamp(1.7rem, 3vw, 2.4rem) !important;
+  line-height: 1.3 !important; color: var(--ink) !important; margin: 12px 0 16px 0 !important; padding: 0 !important;
+}
+.artist-head .quote {
+  font-family: var(--serif); font-style: italic; color: var(--ink-2); line-height: 1.9;
+  border-left: 2px solid var(--accent); padding-left: 16px; margin: 18px 0;
+}
+.artist-head .identity { font-size: .9rem; color: var(--mute); margin-bottom: 18px; letter-spacing: .04em; }
+.text-link { color: var(--ink) !important; font-size: .86rem; letter-spacing: .1em; text-decoration: none; border-bottom: 1px solid var(--ink); padding-bottom: 2px; }
+.mini-title { font-size: .74rem; letter-spacing: .24em; text-transform: uppercase; color: var(--mute); margin: 30px 0 6px 0; }
+
+.stMarkdown, [data-testid="stMarkdownContainer"] { color: var(--ink); }
+.stMarkdown p, .stMarkdown li { font-family: var(--sans); color: var(--ink-2) !important; line-height: 2; font-size: 1.02rem; }
+.stMarkdown strong { color: var(--ink); font-weight: 600; }
+.stMarkdown h3, .stMarkdown h4 {
+  font-family: var(--serif) !important; color: var(--ink) !important; font-weight: 600 !important;
+  font-size: 1.25rem !important; margin: 1.6rem 0 .5rem 0 !important; padding: 0 !important; letter-spacing: .03em;
+}
+.stMarkdown a { color: var(--ink); }
+
+/* ---------- 8. 虛擬漫遊 ---------- */
+iframe { border: 0; border-radius: 14px; }
+iframe[srcdoc] { width: 100% !important; }
+
+/* ---------- 9. About 與 Footer ---------- */
+.about { display: grid; grid-template-columns: 1fr 1.4fr; gap: clamp(24px, 6vw, 96px); border-top: 1px solid var(--ink); padding-top: 28px; }
+.about p { color: var(--ink-2); line-height: 2; margin: 0 0 14px 0; }
 .site-footer {
-  margin: 50px -28px -40px -28px; padding: 34px 32px; text-align: center;
-  background: #10171D; border-top: 1px solid rgba(185,217,246,.14);
-  color: var(--gold); font-size: .88rem; letter-spacing: 1.5px; line-height: 2;
+  width: 100vw; position: relative; left: 50%; margin-left: -50vw; margin-top: clamp(64px, 9vw, 120px);
+  background: #1A1A1A; color: #CFCDC6; padding: 56px 0 40px 0; box-sizing: border-box;
 }
-.site-footer b { color: var(--sky); font-family: 'Noto Serif TC', serif; }
+.site-footer .in { max-width: 1360px; margin: 0 auto; padding: 0 var(--pad); box-sizing: border-box; display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+.site-footer .b { font-weight: 600; letter-spacing: .28em; color: #F9F8F6; font-size: .9rem; text-transform: uppercase; }
+.site-footer p { margin: 10px 0 0 0; font-size: .82rem; line-height: 1.9; color: #A9A79F; max-width: 460px; }
+.site-footer a { color: #F9F8F6 !important; text-decoration: none; margin-right: 26px; font-size: .84rem; letter-spacing: .14em; }
 
-.stMarkdown, .stMarkdown p, .stMarkdown li, [data-testid="stCaptionContainer"],
-.stTextInput label p, .stTextInput input, .stButton button p,
-div[data-testid="stAlert"] p, .stTabs [data-baseweb="tab"] p,
-.stTabs [data-baseweb="tab-panel"] p, .stTabs [data-baseweb="tab-panel"] li {
-  font-family: 'LXGW WenKai TC', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif !important;
-  letter-spacing: .05em;
+/* ---------- 10. 平板與手機 ---------- */
+@media (max-width: 1000px) {
+  .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 52px 28px; }
+  .hero-in, .about { grid-template-columns: 1fr; }
 }
-.stMarkdown p, .stMarkdown li { font-size: 1.1rem; line-height: 1.95; color: #E6E3C8; }
-.stTabs [data-baseweb="tab-panel"] p, .stTabs [data-baseweb="tab-panel"] li {
-  font-size: 1.15rem !important; line-height: 1.95 !important; color: #E6E3C8 !important;
-}
-div[data-testid="stAlert"] p { font-size: 1.05rem !important; line-height: 1.8 !important; color: var(--cream) !important; }
-.stMarkdown strong, .stTabs [data-baseweb="tab-panel"] strong { font-weight: 700; color: #F3E7B8; }
-[data-testid="stCaptionContainer"] p { font-size: .95rem !important; color: #B7B082 !important; }
-
-h1, h2, h3, h4, [data-testid="stHeading"] h3 {
-  font-family: 'Noto Serif TC', serif !important; font-weight: 600 !important;
-  letter-spacing: .08em; color: var(--sky) !important;
-}
-[data-testid="stHeading"] h3 { font-size: 1.4rem !important; }
-.stMarkdown h3, .stTabs [data-baseweb="tab-panel"] h3 { font-size: 1.3rem !important; margin: 1.2rem 0 .6rem !important; }
-.stMarkdown h4 { font-size: 1.12rem !important; color: #B7B082 !important; }
-
-@media (max-width: 760px) {
-  .block-container { padding: 0 14px 30px 14px !important; }
-  .site-nav { padding: 12px 16px; margin: 0 -14px; }
-  .site-nav .links { display: none; }
-  .hero { padding: 54px 16px 44px 16px; margin: 0 -14px 24px -14px; }
-  .hero.compact { padding: 28px 16px 22px 16px; margin-bottom: 18px; }
-  .hero .stats { gap: 22px; margin-top: 26px; }
-  .hero .stats div b { font-size: 1.5rem; }
-  .hero p { font-size: .95rem; }
-  .site-footer { margin: 40px -14px -30px -14px; padding: 26px 16px; font-size: .8rem; }
-  .section-title { font-size: 1.25rem; }
-  .stTextInput input { font-size: 16px !important; }
-  .stButton > button { min-height: 46px; }
-  [data-testid="stColumn"] [data-testid="stHorizontalBlock"],
-  [data-testid="column"] [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: .5rem !important; }
-  [data-testid="stColumn"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-  [data-testid="column"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+@media (max-width: 640px) {
+  .gallery-grid { grid-template-columns: 1fr; gap: 48px; }
+  .site-nav nav a { margin-left: 18px; font-size: .78rem; letter-spacing: .08em; }
+  .site-nav nav a.hide-sm { display: none; }
+  .site-nav .brand small { display: none; }
+  .stButton > button { min-height: 44px; }
+  .st-key-filters [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: .5rem !important; }
+  .st-key-filters [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+  .st-key-filters [data-testid="stHorizontalBlock"] > [data-testid="column"] {
     min-width: calc(33% - .5rem) !important; flex: 1 1 calc(33% - .5rem) !important; width: auto !important;
   }
-  .stMarkdown p, .stMarkdown li { font-size: 1.02rem; }
-  .stTabs [data-baseweb="tab-panel"] p, .stTabs [data-baseweb="tab-panel"] li { font-size: 1.05rem !important; }
-  [data-testid="stHeading"] h3 { font-size: 1.2rem !important; }
-  iframe[srcdoc] { height: auto !important; aspect-ratio: 3 / 4; }
 }
 """
-
-
-def inject_web_style():
-    st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
-
-
-def render_navbar():
-    st.markdown(
-        '<div class="site-nav">'
-        '<div class="brand">ART<span>·</span>MUSEUM 數位美術館</div>'
-        '<div class="links"><a href="#search">探索名家</a><a href="#gallery">展廳漫遊</a><a href="#about">關於本館</a></div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-
-
-def render_hero(in_gallery: bool, artist_count: int, artwork_count: int):
-    if in_gallery:
-        st.markdown(
-            '<div class="hero compact">'
-            '<h1>跨時代全球藝術家作品與生命歷程互動圖譜</h1>'
-            '<p>痕跡與靈魂 ｜ 像素古典漫遊 × 多維生命脈絡</p>'
-            '</div>',
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            '<div class="hero">'
-            '<div class="eyebrow">DIGITAL ART MUSEUM</div>'
-            '<h1>跨時代全球藝術家作品<br>與生命歷程互動圖譜</h1>'
-            '<p>痕跡與靈魂 ｜ 結合像素古典漫遊與多維生命脈絡之開放藝術平台</p>'
-            f'<div class="stats"><div><b>{artist_count}</b><span>位館藏名家</span></div>'
-            f'<div><b>{artwork_count}+</b><span>件典藏真跡</span></div>'
-            '<div><b>∞</b><span>開放百科特展</span></div></div>'
-            '</div>',
-            unsafe_allow_html=True,
-        )
-
-
-def section_title(title: str, sub: str = "", anchor: str = ""):
-    anchor_html = f'<a id="{anchor}"></a>' if anchor else ""
-    sub_html = f'<div class="section-sub">{sub}</div>' if sub else ""
-    st.markdown(f'{anchor_html}<div class="section-title">{title}</div>{sub_html}', unsafe_allow_html=True)
-
-
-def render_footer():
-    st.markdown(
-        '<a id="about"></a><div class="site-footer">'
-        '<b>ART·MUSEUM 數位美術館</b><br>'
-        '電腦：方向鍵 / WASD 移動，走近掛畫按空白鍵 ｜ 手機、平板：點擊地面或使用畫面下方按鈕<br>'
-        '資料來源：Wikipedia (zh-TW)、Art Institute of Chicago、Wikimedia Commons ｜ © 2026 跨時代藝術家互動圖譜'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-
+st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
 # ============================================================
-# 2. 讀取外部 JSON + 內建 110 位台灣譯名藝術家 + 正體中文維基 API
+# 3. 資料：藝術家與作品
 # ============================================================
 ROOT_DIR = Path(__file__).resolve().parent
 
-BUILTIN_100_ARTISTS = {
-    # 文藝復興
-    "拉斐爾": ("拉斐爾", "文藝復興", "👼"),
-    "波提切利": ("桑德羅·波提切利", "文藝復興", "🐚"),
-    "提香": ("提香", "文藝復興", "🎨"),
-    "喬托": ("喬托·迪·邦多納", "文藝復興", "⛪"),
-    "杜勒": ("阿爾布雷希特·杜勒", "文藝復興", "🐇"),
-    "揚·范·艾克": ("揚·范·艾克", "文藝復興", "🪞"),
-    "老布勒哲爾": ("老彼得·布勒哲爾", "文藝復興", "❄️"),
-    "波希": ("耶羅尼米斯·波希", "文藝復興", "🦉"),
-    "丁托列托": ("丁托列托", "文藝復興", "✨"),
-    "委羅內塞": ("保羅·委羅內塞", "文藝復興", "🏛️"),
-    "柯雷喬": ("柯雷喬", "文藝復興", "☁️"),
-    "喬爾喬內": ("喬爾喬內", "文藝復興", "🌿"),
-    "多納太羅": ("多納太羅", "文藝復興", "🗡️"),
-    "馬薩喬": ("馬薩喬", "文藝復興", "🧱"),
-    "安傑利科修士": ("安傑利科修士", "文藝復興", "🕊️"),
-    "葛雷柯": ("艾爾·葛雷柯", "文藝復興", "🔥"),
+@st.cache_data(show_spinner=False)
+def resolve_artwork_image(keywords: tuple, fallback_url: str) -> str:
+    """優先使用專案資料夾內的本地圖片（轉 Base64），找不到才用網路圖片。"""
+    try:
+        for file in ROOT_DIR.iterdir():
+            if file.is_file():
+                name = file.name.lower()
+                for kw in keywords:
+                    if kw.lower() in name:
+                        data = file.read_bytes()
+                        mime = "png" if file.suffix.lower() == ".png" else "jpeg"
+                        return f"data:image/{mime};base64,{base64.b64encode(data).decode('utf-8')}"
+    except Exception:
+        pass
+    return fallback_url
 
-    # 巴洛克與洛可可
-    "林布蘭": ("林布蘭", "巴洛克與洛可可", "🕯️"),
-    "維梅爾": ("揚·維梅爾", "巴洛克與洛可可", "💎"),
-    "卡拉瓦喬": ("卡拉瓦喬", "巴洛克與洛可可", "🍎"),
-    "魯本斯": ("彼得·保羅·魯本斯", "巴洛克與洛可可", "👑"),
-    "委拉斯開茲": ("迪亞哥·委拉斯開茲", "巴洛克與洛可可", "🪞"),
-    "貝尼尼": ("濟安·洛倫佐·貝尼尼", "巴洛克與洛可可", "⛲"),
-    "普桑": ("尼古拉·普桑", "巴洛克與洛可可", "🏺"),
-    "哈爾斯": ("法蘭斯·哈爾斯", "巴洛克與洛可可", "🍻"),
-    "華鐸": ("尚-安東尼·華鐸", "巴洛克與洛可可", "🎭"),
-    "布雪": ("法蘭索瓦·布雪", "巴洛克與洛可可", "🎀"),
-    "福拉哥納爾": ("尚-歐諾黑·福拉哥納爾", "巴洛克與洛可可", "🌸"),
-    "提埃坡羅": ("喬凡尼·巴蒂斯塔·提埃坡羅", "巴洛克與洛可可", "🌤️"),
-    "真蒂萊斯基": ("阿爾泰米西婭·真蒂萊斯基", "巴洛克與洛可可", "⚔️"),
-
-    # 新古典與浪漫主義
-    "大衛": ("雅克-路易·大衛", "新古典與浪漫主義", "🏛️"),
-    "安格爾": ("尚-奧古斯特-多米尼克·安格爾", "新古典與浪漫主義", "🎻"),
-    "德拉克羅瓦": ("歐仁·德拉克羅瓦", "新古典與浪漫主義", "🚩"),
-    "傑利柯": ("泰奧多爾·傑利柯", "新古典與浪漫主義", "⛵"),
-    "哥雅": ("法蘭西斯科·哥雅", "新古典與浪漫主義", "🦇"),
-    "透納": ("約瑟夫·瑪羅德·威廉·透納", "新古典與浪漫主義", "🚢"),
-    "康斯特勃": ("約翰·康斯特勃", "新古典與浪漫主義", "🌾"),
-    "弗里德里希": ("卡斯帕·大衛·弗里德里希", "新古典與浪漫主義", "⛰️"),
-    "威廉·布萊克": ("威廉·布萊克", "新古典與浪漫主義", "👁️"),
-    "卡諾瓦": ("安東尼奧·卡諾瓦", "新古典與浪漫主義", "🕊️"),
-
-    # 寫實主義與巴比松畫派
-    "庫爾貝": ("居斯塔夫·庫爾貝", "寫實主義", "🪨"),
-    "米勒": ("尚-弗朗索瓦·米勒", "寫實主義", "🌾"),
-    "杜米埃": ("奧諾雷·杜米埃", "寫實主義", "⚖️"),
-    "柯洛": ("尚-巴蒂斯特-卡米耶·柯洛", "寫實主義", "🌳"),
-    "列賓": ("伊利亞·葉菲莫維奇·列賓", "寫實主義", "🛶"),
-    "薩金特": ("約翰·辛格·薩金特", "寫實主義", "👗"),
-    "惠斯勒": ("詹姆斯·惠斯勒", "寫實主義", "🌉"),
-    "霍默": ("溫斯洛·霍默", "寫實主義", "🌊"),
-
-    # 印象派
-    "雷諾瓦": ("皮埃爾-奧古斯特·雷諾瓦", "印象派", "💃"),
-    "竇加": ("愛德加·竇加", "印象派", "🩰"),
-    "馬內": ("愛德華·馬內", "印象派", "🌿"),
-    "畢沙羅": ("卡米耶·畢沙羅", "印象派", "🏘️"),
-    "希思黎": ("阿爾弗雷德·希思黎", "印象派", "🏞️"),
-    "莫里索": ("貝爾特·莫里索", "印象派", "👒"),
-    "卡薩特": ("瑪麗·卡薩特", "印象派", "👩‍👧"),
-    "卡耶博特": ("居斯塔夫·卡耶博特", "印象派", "☔"),
-
-    # 後印象派與象徵主義
-    "塞尚": ("保羅·塞尚", "後印象派", "🍎"),
-    "高更": ("保羅·高更", "後印象派", "🌴"),
-    "秀拉": ("喬治·秀拉", "後印象派", "🏝️"),
-    "希涅克": ("保羅·希涅克", "後印象派", "⛵"),
-    "羅特列克": ("亨利·德·土魯斯-羅特列克", "後印象派", "🎪"),
-    "盧梭": ("亨利·盧梭", "後印象派", "🦁"),
-    "克林姆": ("古斯塔夫·克林姆", "後印象派", "✨"),
-    "席勒": ("埃貢·席勒", "後印象派", "🍂"),
-    "慕夏": ("阿爾豐斯·慕夏", "後印象派", "🌺"),
-    "孟克": ("愛德華·孟克", "後印象派", "😱"),
-    "魯東": ("奧迪隆·魯東", "後印象派", "👁️"),
-    "莫羅": ("居斯塔夫·莫羅", "後印象派", "🦚"),
-
-    # 野獸派、表現主義與立體派
-    "馬諦斯": ("亨利·馬諦斯", "野獸派與表現主義", "🐠"),
-    "德安": ("安德烈·德安", "野獸派與表現主義", "🌉"),
-    "弗拉芒克": ("莫里斯·德·弗拉芒克", "野獸派與表現主義", "🌲"),
-    "康丁斯基": ("瓦西里·康丁斯基", "野獸派與表現主義", "🎵"),
-    "克利": ("保羅·克利", "野獸派與表現主義", "🐈"),
-    "馬克": ("法蘭茲·馬克", "野獸派與表現主義", "🐎"),
-    "凱爾希納": ("恩斯特·路德維希·凱爾希納", "野獸派與表現主義", "🏙️"),
-    "布拉克": ("喬治·布拉克", "立體派與現代主義", "🎸"),
-    "雷捷": ("費爾南·雷捷", "立體派與現代主義", "⚙️"),
-    "胡安·格里斯": ("胡安·格里斯", "立體派與現代主義", "📰"),
-    "杜象": ("馬塞爾·杜象", "立體派與現代主義", "🚲"),
-    "莫迪利亞尼": ("阿梅代奧·莫迪利亞尼", "立體派與現代主義", "🦢"),
-    "夏卡爾": ("馬克·夏卡爾", "立體派與現代主義", "🎻"),
-    "羅丹": ("奧古斯特·羅丹", "立體派與現代主義", "🗿"),
-    "布朗庫西": ("康斯坦丁·布朗庫西", "立體派與現代主義", "🦅"),
-
-    # 超現實主義與抽象表現
-    "達利": ("薩爾瓦多·達利", "超現實主義", "⏰"),
-    "馬格利特": ("雷內·馬格利特", "超現實主義", "🍏"),
-    "米羅": ("胡安·米羅", "超現實主義", "⭐"),
-    "芙烈達·卡蘿": ("芙烈達·卡蘿", "超現實主義", "🌺"),
-    "恩斯特": ("馬克斯·恩斯特", "超現實主義", "🦅"),
-    "蒙德里安": ("皮特·蒙德里安", "抽象與現代主義", "🟥"),
-    "馬列維奇": ("卡濟米爾·馬列維奇", "抽象與現代主義", "⬛"),
-    "波洛克": ("傑克遜·波洛克", "抽象與現代主義", "🎨"),
-    "羅斯科": ("馬克·羅斯科", "抽象與現代主義", "🟧"),
-    "愛德華·霍普": ("愛德華·霍普", "現代寫實主義", "🌃"),
-    "歐姬芙": ("喬治亞·歐姬芙", "抽象與現代主義", "🌼"),
-
-    # 波普藝術與當代大師
-    "安迪·沃荷": ("安迪·沃荷", "波普與當代藝術", "🥫"),
-    "李奇登斯坦": ("羅伊·李奇登斯坦", "波普與當代藝術", "💥"),
-    "凱斯·哈林": ("凱斯·哈林", "波普與當代藝術", "🕺"),
-    "巴斯奇亞": ("尚-米榭·巴斯奇亞", "波普與當代藝術", "👑"),
-    "大衛·霍克尼": ("大衛·霍克尼", "波普與當代藝術", "🏊"),
-    "草間彌生": ("草間彌生", "波普與當代藝術", "🎃"),
-    "奈良美智": ("奈良美智", "波普與當代藝術", "🐶"),
-    "村上隆": ("村上隆", "波普與當代藝術", "🌼"),
-    "班克斯": ("班克斯", "波普與當代藝術", "🎈"),
-
-    # 浮世繪與東方經典名家
-    "葛飾北齋": ("葛飾北齋", "浮世繪與東方經典", "🌊"),
-    "歌川廣重": ("歌川廣重", "浮世繪與東方經典", "☔"),
-    "喜多川歌麿": ("喜多川歌麿", "浮世繪與東方經典", "👘"),
-    "東洲齋寫樂": ("東洲齋寫樂", "浮世繪與東方經典", "👺"),
-    "張大千": ("張大千", "浮世繪與東方經典", "🏔️"),
-    "齊白石": ("齊白石", "浮世繪與東方經典", "🦐"),
-    "徐悲鴻": ("徐悲鴻", "浮世繪與東方經典", "🐎"),
-    "吳冠中": ("吳冠中", "浮世繪與東方經典", "🏘️"),
-    "常玉": ("常玉", "浮世繪與東方經典", "🐆"),
-    "趙無極": ("趙無極", "浮世繪與東方經典", "🌌"),
-    "陳澄波": ("陳澄波", "浮世繪與東方經典", "☀️"),
-    "黃土水": ("黃土水", "浮世繪與東方經典", "🐃"),
-}
-
-DEFAULT_FEATURED_ARTISTS = {
+ARTISTS_DATABASE = {
     "莫內": {
         "title": "克勞德·莫內 (Claude Monet)",
         "period": "印象派奠基人 (1840–1926)",
-        "movement": "印象派",
         "category": "油畫 / 外光派印象主義",
         "identity": "印象派之父 ｜ 追逐光影與剎那時間的色彩魔法師",
         "icon": "🌸",
@@ -417,23 +246,31 @@ DEFAULT_FEATURED_ARTISTS = {
                 "name": "《印象·日出》 (Impression, Sunrise, 1872)",
                 "keywords": ["impressi", "日出", "sunrise"],
                 "desc": "印象派定名之作。以勒阿弗爾港口的迷濛晨霧與橙紅旭日，徹底打破學院派精細勾勒的傳統，開啟現代視覺革命。",
-                "url": "https://www.artic.edu/iiif/2/3c27b499-af56-f0d5-93b5-a7f2f1ad5813/full/843,/0/default.jpg"
+                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Monet_-_Impression%2C_Sunrise.jpg/640px-Monet_-_Impression%2C_Sunrise.jpg"
             },
             {
                 "name": "《阿讓特伊雪景》 (Snow at Argenteuil, 1875)",
                 "keywords": ["argente", "snow", "雪景"],
                 "desc": "外光派代表名作。莫內以敏銳的色彩直覺捕捉冬天積雪上的微藍冷光與夕陽暖調，呈現出空氣中流動的真實溫度。",
-                "url": "https://www.artic.edu/iiif/2/25c31d8d-21a4-9ea1-1d73-6a2eca4dda7e/full/843,/0/default.jpg"
+                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Monet_Snow_at_Argenteuil.jpg/640px-Monet_Snow_at_Argenteuil.jpg"
             }
         ],
-        "extract": "### 📌 外光寫生革命與印象派誕生\n\n莫內出生於巴黎，自幼展露過人素描天賦，後師從尤金·布丹走出畫室，進入戶外大自然從事「外光寫生（En plein air）」。1874年，莫內與雷諾瓦等人舉辦獨立展覽，展出其名作《印象·日出》，遭受保守藝評家嘲諷，這群革新者反而自豪地以「印象派」為名，正式掀起近代美術史最偉大的視覺革命。\n\n### 🎨 光影的瞬間性與連作系列\n\n莫內突破了傳統繪畫以物體固有色上色的慣例，改用短促碎裂的純色筆觸直接並列在畫布上，讓色彩在觀者眼中自然融合；晚年打造睡蓮水上花園，即使飽受眼疾之苦，依然憑藉純粹色彩直覺創作超大尺幅壁畫，直接啟蒙後世抽象表現主義。",
-        "representative": "* **《印象·日出》 (1872)**：印象派定名之作，捕捉晨霧與光影瞬間。\n\n* **《阿讓特伊雪景》 (1875)**：外光雪景經典，呈現藍紫光影與冷冽氛圍。\n\n* **《睡蓮》系列 (1897–1926)**：長達三十餘年對吉維尼池塘的極致凝視。",
-        "link": "https://zh.wikipedia.org/zh-tw/克洛德·莫內"
+        "extract": (
+            "### 📌 外光寫生革命與印象派誕生\n\n"
+            "莫內出生於巴黎，自幼展露過人素描天賦，後師從尤金·布丹走出畫室，進入戶外大自然從事「外光寫生（En plein air）」。1874年，莫內與雷諾瓦等人舉辦獨立展覽，展出其名作《印象·日出》，遭受保守藝評家嘲諷，這群革新者反而自豪地以「印象派」為名，正式掀起近代美術史最偉大的視覺革命。\n\n"
+            "### 🎨 光影的瞬間性與連作系列\n\n"
+            "莫內突破了傳統繪畫以物體固有色上色的慣例，改用短促碎裂的純色筆觸直接並列在畫布上，讓色彩在觀者眼中自然融合；晚年打造睡蓮水上花園，即使飽受眼疾之苦，依然憑藉純粹色彩直覺創作超大尺幅壁畫，直接啟蒙後世抽象表現主義。"
+        ),
+        "representative": (
+            "* **《印象·日出》 (1872)**：印象派定名之作，捕捉晨霧與光影瞬間。\n\n"
+            "* **《阿讓特伊雪景》 (1875)**：外光雪景經典，呈現藍紫光影與冷冽氛圍。\n\n"
+            "* **《睡蓮》系列 (1897–1926)**：長達三十餘年對吉維尼池塘的極致凝視。"
+        ),
+        "link": "https://zh.wikipedia.org/wiki/克洛德·莫奈"
     },
     "米開朗基羅": {
         "title": "米開朗基羅 (Michelangelo Buonarroti)",
         "period": "文藝復興全盛期 (1475–1564)",
-        "movement": "文藝復興",
         "category": "大理石雕塑 / 濕壁畫 / 建築設計",
         "identity": "文藝復興三傑 ｜ 西方雕塑史的不朽神聖巨匠",
         "icon": "🗿",
@@ -458,34 +295,49 @@ DEFAULT_FEATURED_ARTISTS = {
                 "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg/640px-Michelangelo_-_Creation_of_Adam_%28cropped%29.jpg"
             }
         ],
-        "extract": "### 📌 雕刻家的靈魂與對石材的虔誠\n\n米開朗基羅出生於卡普雷塞，深受佛羅倫斯美第奇家族的人文主義薰陶。他畢生自視為「純粹的雕刻家」，認為雕刻的真諦不是塑造形體，而是將隱藏並禁錮在沉重冷硬大理石中的靈魂釋放出來。他對人體結構與肌肉張力的掌握達到神聖無比的高度。\n\n### 🗿 雄渾震撼的英雄人體美學\n\n米開朗基羅的作品充滿了強大的男性力量美感與緊繃的內在張力（Terribilità）。在教皇朱利奧二世的委託下，他歷時四年仰頭在西斯汀禮拜堂天頂獨力創作出宏偉的《創世紀》濕壁畫，將神性創生與人類痛苦抗爭的龐大場面展現得淋漓盡致；其晚年設計的聖伯多祿大殿圓頂更奠定歐洲巴洛克與古典建築的典範。",
-        "representative": "* **《大衛像》 (David, 1501–1504)**：文藝復興雕塑的絕對代表作，捕捉少年英雄堅定無畏的眼神。\n\n* **《聖殤》 (Pietà, 1498–1499)**：大理石雕塑的至高典範，展現超越世俗痛苦的神聖寧靜。\n\n* **《創世紀：創造亞當》 (1508–1512)**：神人指尖相碰瞬間傳遞生命的永恆經典。",
-        "link": "https://zh.wikipedia.org/zh-tw/米開朗基羅"
+        "extract": (
+            "### 📌 雕刻家的靈魂與對石材的虔誠\n\n"
+            "米開朗基羅出生於卡普雷塞，深受佛羅倫斯美第奇家族的人文主義薰陶。他畢生自視為「純粹的雕刻家」，認為雕刻的真諦不是塑造形體，而是將隱藏並禁錮在沉重冷硬大理石中的靈魂釋放出來。他對人體結構與肌肉張力的掌握達到神聖無比的高度。\n\n"
+            "### 🗿 雄渾震撼的英雄人體美學\n\n"
+            "米開朗基羅的作品充滿了強大的男性力量美感與緊繃的內在張力（Terribilità）。在教皇朱利奧二世的委託下，他歷時四年仰頭在西斯汀禮拜堂天頂獨力創作出宏偉的《創世紀》濕壁畫，將神性創生與人類痛苦抗爭的龐大場面展現得淋漓盡致；其晚年設計的聖伯多祿大殿圓頂更奠定歐洲巴洛克與古典建築的典範。"
+        ),
+        "representative": (
+            "* **《大衛像》 (David, 1501–1504)**：文藝復興雕塑的絕對代表作，捕捉少年英雄堅定無畏的眼神。\n\n"
+            "* **《聖殤》 (Pietà, 1498–1499)**：大理石雕塑的至高典範，展現超越世俗痛苦的神聖寧靜。\n\n"
+            "* **《創世紀：創造亞當》 (1508–1512)**：神人指尖相碰瞬間傳遞生命的永恆經典。"
+        ),
+        "link": "https://zh.wikipedia.org/wiki/米开朗基罗"
     },
     "梵谷": {
         "title": "文森·梵谷 (Vincent van Gogh)",
         "period": "後印象派 (1853–1890)",
-        "movement": "後印象派",
         "category": "油畫 / 後印象派表現主義",
         "identity": "現代表現主義先驅 ｜ 燃燒靈魂的悲劇巨匠",
         "icon": "🌌",
         "quote": "「我夢想著繪畫，然後我畫下了我的夢想。」",
         "artworks": [
             {
-                "name": "《臥室》 (The Bedroom, 1889)",
+                "name": "《星夜》 (The Starry Night, 1889)",
                 "keywords": ["星夜", "vangogh", "gogh", "starry"],
-                "desc": "芝加哥藝術學院藏真跡，以鮮明純色與傾斜透視表現阿爾勒黃屋的私密心靈空間。",
-                "url": "https://www.artic.edu/iiif/2/25c31d8d-21a4-9ea1-1d73-6a2eca4dda7e/full/843,/0/default.jpg"
+                "desc": "紐約現代藝術博物館藏，以旋渦天體、柏樹與靜謐小鎮展現深層的精神掙扎與超凡想像。",
+                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/640px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg"
             }
         ],
-        "extract": "### 📌 坎坷生平與創作狂熱\n\n梵谷一生飽受精神疾病與孤獨折磨，但在其生命的最後十年間，以驚人的創作狂熱完成兩千餘幅作品。\n\n### 🎨 厚塗旋渦與情感表現\n\n梵谷完全顛覆了傳統寫實色彩的用法，大膽採用鮮烈的高彩度原色與厚塗技法（Impasto），開啟了20世紀現代表現主義的大門。",
-        "representative": "* **《星夜》 (1889)**：超凡旋渦星雲與生命探索。\n\n* **《向日葵》系列 (1888–1889)**：金黃色調歌頌陽光與生命力。",
-        "link": "https://zh.wikipedia.org/zh-tw/文森·梵谷"
+        "extract": (
+            "### 📌 坎坷生平與創作狂熱\n\n"
+            "梵谷一生飽受精神疾病與孤獨折磨，但在其生命的最後十年間，以驚人的創作狂熱完成兩千餘幅作品。\n\n"
+            "### 🎨 厚塗旋渦與情感表現\n\n"
+            "梵谷完全顛覆了傳統寫實色彩的用法，大膽採用鮮烈的高彩度原色與厚塗技法（Impasto），開啟了20世紀現代表現主義的大門。"
+        ),
+        "representative": (
+            "* **《星夜》 (1889)**：超凡旋渦星雲與生命探索。\n\n"
+            "* **《向日葵》系列 (1888–1889)**：金黃色調歌頌陽光與生命力。"
+        ),
+        "link": "https://zh.wikipedia.org/wiki/文森特·梵高"
     },
     "達文西": {
         "title": "李奧納多·達文西 (Leonardo da Vinci)",
         "period": "文藝復興全盛期 (1452–1519)",
-        "movement": "文藝復興",
         "category": "油畫 / 跨學科手稿 / 解剖研究",
         "identity": "文藝復興三傑 ｜ 人類史上最偉大的全才博學大師",
         "icon": "🖼️",
@@ -498,253 +350,184 @@ DEFAULT_FEATURED_ARTISTS = {
                 "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg/640px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg"
             }
         ],
-        "extract": "### 📌 托斯卡尼的私生子與全方位的求知狂熱\n\n達文西跨越解剖學、工程學、流體力學、光學與建築，被譽為人類史上最博學全才。\n\n### 🎨 革命性技法：暈塗法與空氣透視\n\n發明微透明層次暈塗消除硬邊輪廓，以漸層模糊描摹遠方山巒，創造震撼的立體深度。",
-        "representative": "* **《蒙娜麗莎》 (約1503–1519)**：暈塗法的巔峰之作。\n\n* **《最後的晚餐》 (1495–1498)**：嚴格單點透視與瞬間戲劇張力。",
-        "link": "https://zh.wikipedia.org/zh-tw/李奧納多·達文西"
+        "extract": (
+            "### 📌 托斯卡尼的私生子與全方位的求知狂熱\n\n"
+            "達文西跨越解剖學、工程學、流體力學、光學與建築，被譽為人類史上最博學全才。\n\n"
+            "### 🎨 革命性技法：暈塗法與空氣透視\n\n"
+            "發明微透明層次暈塗消除硬邊輪廓，以漸層模糊描摹遠方山巒，創造震撼的立體深度。"
+        ),
+        "representative": (
+            "* **《蒙娜麗莎》 (約1503–1519)**：暈塗法的巔峰之作。\n\n"
+            "* **《最後的晚餐》 (1495–1498)**：嚴格單點透視與瞬間戲劇張力。"
+        ),
+        "link": "https://zh.wikipedia.org/wiki/列奥纳多·达·芬奇"
     },
     "畢卡索": {
         "title": "巴勃羅·畢卡索 (Pablo Picasso)",
         "period": "現代立體派 (1881–1973)",
-        "movement": "立體派與現代主義",
         "category": "油畫 / 拼貼 / 雕塑 / 現代主義",
         "identity": "立體主義創始人 ｜ 20世紀現代藝術最多產的天才巨擘",
         "icon": "🧩",
         "quote": "「每個孩子都是藝術家，問題在於長大後如何保持。」",
         "artworks": [
             {
-                "name": "《老吉他手》 (The Old Guitarist, 1903)",
+                "name": "《格爾尼卡》 (Guernica, 1937)",
                 "keywords": ["格爾尼卡", "picasso", "guernica"],
-                "desc": "芝加哥藝術學院藏藍色時期代表作，以憂鬱冷冽的深藍色調刻劃社會底層的蒼涼。",
-                "url": "https://www.artic.edu/iiif/2/d5721330-285e-5059-1623-2905b8a42702/full/843,/0/default.jpg"
+                "desc": "黑白灰純色調鋪陳的史詩級反戰名作，描繪西班牙內戰平民慘遭轟炸的巨大悲鳴。",
+                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Guernica_reproduction_at_the_UN.jpg/640px-Guernica_reproduction_at_the_UN.jpg"
             }
         ],
-        "extract": "### 📌 神童早慧與風格變奏\n\n徹底打破自文藝復興以來的單點透視，將物體解構、旋轉並置在同一畫布上。\n\n### 🕊️ 人文關懷與永恆傳奇\n\n以強烈的反戰精神創作《格爾尼卡》，展現藝術家作為時代良心的力量。",
-        "representative": "* **《格爾尼卡》 (1937)**：反戰立體主義史詩。\n\n* **《亞維農的少女》 (1907)**：立體主義開山之作。",
-        "link": "https://zh.wikipedia.org/zh-tw/巴勃羅·畢卡索"
+        "extract": (
+            "### 📌 神童早慧與風格變奏\n\n"
+            "徹底打破自文藝復興以來的單點透視，將物體解構、旋轉並置在同一畫布上。\n\n"
+            "### 🕊️ 人文關懷與永恆傳奇\n\n"
+            "以強烈的反戰精神創作《格爾尼卡》，展現藝術家作為時代良心的力量。"
+        ),
+        "representative": (
+            "* **《格爾尼卡》 (1937)**：反戰立體主義史詩。\n\n"
+            "* **《亞維農的少女》 (1907)**：立體主義開山之作。"
+        ),
+        "link": "https://zh.wikipedia.org/wiki/巴勃罗·毕加索"
     }
 }
 
+YEAR_RE = re.compile(r"約?\d{3,4}(?:[–-]\d{2,4})?")
 
-@st.cache_data
-def load_artists_database():
-    db = DEFAULT_FEATURED_ARTISTS.copy()
-    json_path = ROOT_DIR / "artists.json"
-    if json_path.exists():
-        try:
-            with open(json_path, "r", encoding="utf-8") as f:
-                db.update(json.load(f))
-        except Exception:
-            pass
+def build_works():
+    works = []
+    for key, a in ARTISTS_DATABASE.items():
+        for art in a["artworks"]:
+            years = YEAR_RE.findall(art["name"])
+            works.append({
+                "artist": key,
+                "title": art["name"].split(" (")[0].strip(),
+                "year": years[-1] if years else "",
+                "desc": art["desc"],
+                "src": resolve_artwork_image(tuple(art.get("keywords", [])), art.get("url", "")),
+                "name": art["name"],
+            })
+    return works
 
-    for display_name, (wiki_title, movement, icon) in BUILTIN_100_ARTISTS.items():
-        if display_name not in db:
-            db[display_name] = {
-                "title": display_name,
-                "wiki_query": wiki_title,
-                "period": f"{movement}代表大師",
-                "movement": movement,
-                "category": movement,
-                "identity": f"{movement} ｜ 跨時代全球藝術家典藏",
-                "icon": icon,
-                "quote": f"「探索 {display_name} 在{movement}時期的經典筆觸與藝術靈魂。」",
-                "artworks": [],
-                "extract": "",
-                "representative": f"* 收錄於本館【{movement}】典藏名錄，選取後即時載入正體中文權威文獻與代表作。",
-                "link": f"https://zh.wikipedia.org/zh-tw/{urllib.parse.quote(wiki_title)}"
-            }
-    return db
-
-
-@st.cache_data(ttl=3600)
-def fetch_wikipedia_artist(query_name):
-    """強制向維基百科請求台灣正體中文 (zh-TW) 摘要與代表作影像"""
-    try:
-        encoded = urllib.parse.quote(query_name)
-        api_url = f"https://zh.wikipedia.org/api/rest_v1/page/summary/{encoded}"
-        req = urllib.request.Request(
-            api_url,
-            headers={
-                'User-Agent': 'ArtGalleryApp/1.0',
-                'Accept-Language': 'zh-TW,zh;q=0.9'
-            }
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            if data.get("type") == "standard":
-                img_url = data.get("originalimage", {}).get("source") or data.get("thumbnail", {}).get("source", "")
-                extract_text = data.get("extract", "暫無詳細介紹。")
-                desc_short = data.get("description", "全球藝術家特展")
-                title_str = data.get("title", query_name)
-                page_url = f"https://zh.wikipedia.org/zh-tw/{urllib.parse.quote(title_str)}"
-
-                artworks = []
-                if img_url:
-                    artworks.append({
-                        "name": f"《{title_str} 代表典藏》",
-                        "keywords": [],
-                        "desc": desc_short,
-                        "url": img_url
-                    })
-                return {
-                    "matched_name": title_str,
-                    "title": title_str,
-                    "period": "全球藝術史典藏",
-                    "movement": "開放百科特展",
-                    "category": desc_short,
-                    "identity": f"開放文化特展 ｜ {desc_short}",
-                    "icon": "🏛️",
-                    "quote": f"「探索 {title_str} 的藝術軌跡與時代印記。」",
-                    "artworks": artworks,
-                    "extract": f"### 📌 藝術家生平與概覽\n\n{extract_text}",
-                    "representative": f"* 收錄於維基百科台灣正體開放文化典藏節點（{desc_short}）。",
-                    "link": page_url
-                }
-    except Exception:
-        pass
-    return None
-
-
-def resolve_artwork_image(keywords, fallback_url):
-    try:
-        for file in ROOT_DIR.iterdir():
-            if file.is_file():
-                filename_lower = file.name.lower()
-                for kw in keywords:
-                    if kw.lower() in filename_lower:
-                        with open(file, "rb") as f:
-                            data = f.read()
-                            ext = file.suffix.lower().replace(".", "")
-                            mime = "png" if ext == "png" else "jpeg"
-                            return f"data:image/{mime};base64,{base64.b64encode(data).decode('utf-8')}"
-    except Exception:
-        pass
-    return fallback_url
-
-
-# 初始化全館藝術家資料庫（確保變數已定義）
-ARTISTS_DATABASE = load_artists_database()
+WORKS = build_works()
 
 # ============================================================
-# 3. 狀態管理
+# 4. 狀態
 # ============================================================
 if "current_artist" not in st.session_state:
     st.session_state.current_artist = ""
 
-
 def select_artist(name):
     st.session_state.current_artist = name
 
-
-def reset_to_lobby():
-    st.session_state.current_artist = ""
-
+sel = st.session_state.current_artist if st.session_state.current_artist in ARTISTS_DATABASE else ""
 
 # ============================================================
-# 4. 網站外觀：樣式、導覽列、主視覺
+# 5. 導覽列與 Hero
 # ============================================================
-inject_web_style()
-render_navbar()
-render_hero(
-    in_gallery=bool(st.session_state.current_artist.strip()),
-    artist_count=len(ARTISTS_DATABASE),
-    artwork_count=sum(max(1, len(d.get("artworks", []))) for d in ARTISTS_DATABASE.values()),
+st.markdown(
+    '<div class="site-nav">'
+    '<a class="brand" href="#top">Art Museum<small>數位美術館</small></a>'
+    '<nav><a href="#exhibition">展覽</a><a href="#collection">作品集</a>'
+    '<a class="hide-sm" href="#immersive">虛擬漫遊</a><a href="#about">關於我們</a></nav>'
+    '</div>',
+    unsafe_allow_html=True,
+)
+
+feat = WORKS[0]
+st.markdown(
+    '<div id="top" class="anchor"></div>'
+    '<section class="hero"><div class="hero-in">'
+    '<div class="hero-text">'
+    '<div class="eyebrow">Curated Exhibition ｜ 2026</div>'
+    '<h1>痕跡與靈魂</h1>'
+    '<p class="sub">跨時代全球藝術家作品與生命歷程互動圖譜</p>'
+    '<p class="lede">從文藝復興的大理石到印象派的晨霧，從吉維尼的睡蓮池到星夜下的柏樹。'
+    '本展以跨越數個世紀的藝術家為線索，將作品與生命歷程並置，邀請你在安靜的展廳裡，慢慢看見創作者留下的痕跡與靈魂。</p>'
+    '<a class="ghost-btn" href="#collection">進入作品集 &nbsp;→</a>'
+    '</div>'
+    '<div class="hero-art"><div class="frame">'
+    f'<img src="{esc(feat["src"])}" alt="{esc(feat["title"])}" referrerpolicy="no-referrer">'
+    '</div>'
+    f'<div class="cap"><b>{esc(feat["title"])}</b>{esc(feat["artist"])}｜{esc(feat["year"])}</div>'
+    '</div>'
+    '</div></section>',
+    unsafe_allow_html=True,
 )
 
 # ============================================================
-# 5. 搜尋、流派篩選與精選標籤區
+# 6. 展覽：選擇藝術家
 # ============================================================
-section_title("探索名家", "收錄逾百位台灣譯名藝術大師，支援流派篩選或任意輸入自動策展", anchor="search")
+st.markdown(
+    '<div id="exhibition" class="anchor"></div>'
+    '<div class="sec"><div class="eyebrow">Exhibition</div>'
+    '<div class="sec-title">選擇一位藝術家</div>'
+    '<p class="sec-sub">點選名字聚焦單一藝術家的展覽，並閱讀他的生命歷程；選回「全部」可瀏覽完整作品集。</p></div>',
+    unsafe_allow_html=True,
+)
+st.write("")
 
-col_search, col_filter, col_tags = st.columns([2, 1.6, 2.4])
+try:
+    filter_box = st.container(key="filters")
+except TypeError:
+    filter_box = st.container()
 
-with col_search:
-    user_input = st.text_input(
-        "🔍 搜尋藝術家（支持任意中外藝術家）：",
-        value=st.session_state.current_artist,
-        placeholder="輸入台灣譯名（如：莫內、拉斐爾、林布蘭、草間彌生...）"
+with filter_box:
+    names = list(ARTISTS_DATABASE.keys())
+    cols = st.columns([1] * (len(names) + 1) + [2])
+    cols[0].button("全部", key="f_all", type="primary" if not sel else "secondary",
+                   on_click=select_artist, args=("",), use_container_width=True)
+    for i, n in enumerate(names):
+        cols[i + 1].button(n, key=f"f_{n}", type="primary" if sel == n else "secondary",
+                           on_click=select_artist, args=(n,), use_container_width=True)
+
+if sel:
+    a = ARTISTS_DATABASE[sel]
+    st.write("")
+    c1, c2 = st.columns([2, 3], gap="large")
+    with c1:
+        st.markdown(
+            '<div class="artist-head">'
+            f'<div class="eyebrow">{esc(a["period"])}</div>'
+            f'<h2>{esc(a["title"])}</h2>'
+            f'<div class="identity">{esc(a["identity"])}｜{esc(a["category"])}</div>'
+            f'<div class="quote">{esc(a["quote"])}</div>'
+            f'<a class="text-link" href="{esc(a["link"])}" target="_blank" rel="noopener">在維基百科閱讀更多 ↗</a>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+    with c2:
+        st.markdown(re.sub(r"^(#+)\s*[^\w\s#]+\s*", r"\1 ", a["extract"], flags=re.M))
+        st.markdown('<div class="mini-title">Selected Works ｜ 代表作品</div>', unsafe_allow_html=True)
+        st.markdown(a["representative"])
+
+# ============================================================
+# 7. 作品集：CSS Grid 卡片
+# ============================================================
+shown = [w for w in WORKS if not sel or w["artist"] == sel]
+
+def work_card(w):
+    meta = esc(w["artist"]) + (f"｜{esc(w['year'])}" if w["year"] else "")
+    return (
+        '<div class="work-card">'
+        '<div class="work-media">'
+        f'<img src="{esc(w["src"])}" alt="{esc(w["title"])}" loading="lazy" referrerpolicy="no-referrer">'
+        f'<div class="work-over">{esc(w["desc"])}</div>'
+        '</div>'
+        f'<div class="work-label"><div class="t">{esc(w["title"])}</div><div class="m">{meta}</div></div>'
+        '</div>'
     )
-    if user_input != st.session_state.current_artist:
-        st.session_state.current_artist = user_input
-        st.rerun()
 
-with col_filter:
-    movements = ["全部流派"] + sorted(list({d.get("movement", "其他") for d in ARTISTS_DATABASE.values()}))
-    selected_movement = st.selectbox("🎨 依藝術流派瀏覽：", movements)
-
-    filtered_names = [
-        name for name, d in ARTISTS_DATABASE.items()
-        if selected_movement == "全部流派" or d.get("movement") == selected_movement
-    ]
-    chosen_from_list = st.selectbox(
-        f"📜 館藏名錄（共 {len(filtered_names)} 位）：",
-        ["-- 請選擇藝術家 --"] + filtered_names
-    )
-    if chosen_from_list != "-- 請選擇藝術家 --" and chosen_from_list != st.session_state.current_artist:
-        select_artist(chosen_from_list)
-        st.rerun()
-
-with col_tags:
-    st.write("✨ **鎮館推薦名家：**")
-    featured_names = ["莫內", "米開朗基羅", "梵谷", "達文西", "畢卡索"]
-    tag_cols = st.columns(len(featured_names))
-    for i, name in enumerate(featured_names):
-        if tag_cols[i].button(name, key=f"tag_btn_{name}", use_container_width=True):
-            select_artist(name)
-            st.rerun()
-    if st.session_state.current_artist:
-        if st.button("🚪 返回接待大廳", key="leave_btn"):
-            reset_to_lobby()
-            st.rerun()
-
-st.markdown("---")
+st.markdown(
+    '<div id="collection" class="anchor"></div>'
+    '<div class="sec"><div class="eyebrow">Collection</div>'
+    f'<div class="sec-title">{"作品集" if not sel else esc(sel) + "｜作品集"}</div></div>'
+    f'<div class="grid-head"><span>{len(shown)} Works</span><span>Hover for details</span></div>'
+    '<div class="gallery-grid">' + "".join(work_card(w) for w in shown) + '</div>',
+    unsafe_allow_html=True,
+)
 
 # ============================================================
-# 6. 比對藝術家（本地深度資料 + 百位名錄即時維基抓圖 + 任意關鍵字查詢）
-# ============================================================
-current_query = st.session_state.current_artist.strip()
-target_artist_data = None
-
-if current_query:
-    for name, d in ARTISTS_DATABASE.items():
-        if current_query.lower() in name.lower() or current_query.lower() in d.get("title", "").lower():
-            target_artist_data = d.copy()
-            target_artist_data["matched_name"] = name
-            break
-
-    if target_artist_data and not target_artist_data.get("extract"):
-        wiki_key = target_artist_data.get("wiki_query", target_artist_data["matched_name"])
-        with st.spinner(f"正在為【{target_artist_data['matched_name']}】調閱館藏真跡與正體中文文獻..."):
-            fetched = fetch_wikipedia_artist(wiki_key)
-            if fetched:
-                target_artist_data["title"] = f"{target_artist_data['matched_name']} ({fetched['title']})"
-                target_artist_data["identity"] = fetched["identity"]
-                target_artist_data["artworks"] = fetched["artworks"]
-                target_artist_data["extract"] = fetched["extract"]
-                target_artist_data["link"] = fetched["link"]
-            else:
-                target_artist_data["extract"] = f"### 📌 {target_artist_data['matched_name']}\n\n本館收錄之【{target_artist_data['movement']}】代表藝術家。"
-
-    elif not target_artist_data:
-        with st.spinner(f"正在為【{current_query}】調閱全球開放藝術典藏..."):
-            target_artist_data = fetch_wikipedia_artist(current_query)
-
-if target_artist_data:
-    processed_artworks = []
-    for art in target_artist_data.get("artworks", []):
-        art_copy = art.copy()
-        art_copy["final_src"] = resolve_artwork_image(art.get("keywords", []), art.get("url", ""))
-        processed_artworks.append(art_copy)
-    target_artist_data["artworks"] = processed_artworks
-
-is_in_gallery = target_artist_data is not None
-if current_query and not is_in_gallery:
-    st.warning(f"館內與開放百科暫無「{current_query}」的明確條目，請嘗試輸入完整台灣譯名（如：文森·梵谷、林布蘭、拉斐爾）。")
-
-exhibit_json = json.dumps(target_artist_data, ensure_ascii=False) if target_artist_data else "{}"
-mode_str = "gallery" if is_in_gallery else "lobby"
-
-# ============================================================
-# 7. 擬真展廳遊戲（響應式：電腦、平板、手機皆可操作）
+# 8. 虛擬漫遊（互動展廳：電腦、平板、手機皆可操作）
 # ============================================================
 PIXEL_GAME_HTML = """
 <!DOCTYPE html>
@@ -759,9 +542,9 @@ PIXEL_GAME_HTML = """
            font-family:'LXGW WenKai TC','Noto Serif TC',serif; user-select:none; -webkit-user-select:none;
            -webkit-tap-highlight-color:transparent; outline:none; }
     #game-box { position:absolute; top:10px; left:0; width:660px; height:520px; border-radius:14px; overflow:hidden;
-                border:1px solid rgba(185,217,246,.45); background:#1b2630; cursor:pointer;
+                border:1px solid rgba(26,26,26,.18); background:#1b2630; cursor:pointer;
                 transform-origin:0 0; touch-action:manipulation;
-                box-shadow:0 18px 50px rgba(0,0,0,.8), 0 0 0 4px rgba(84,119,145,.25); }
+                box-shadow:0 24px 60px rgba(0,0,0,.28); }
     canvas { display:block; }
     #guide-bar { position:absolute; top:12px; left:12px; background:rgba(20,28,35,.72); color:#E2E1B5;
                  padding:6px 14px; border-radius:20px; font-size:calc(12.5px * var(--k, 1));
@@ -775,6 +558,7 @@ PIXEL_GAME_HTML = """
     @keyframes bounce { from { margin-top:0; } to { margin-top:-6px; } }
     @keyframes pop { from { opacity:0; transform:translate(-50%,-46%) scale(.94); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
 
+    /* 觸控控制鍵（手機、平板自動顯示） */
     #controls { position:absolute; left:0; right:0; display:none; justify-content:space-between; align-items:center;
                 padding:0 20px; box-sizing:border-box; touch-action:none; }
     #dpad { display:grid; grid-template-columns:repeat(3,46px); grid-template-rows:repeat(3,46px); gap:3px; }
@@ -787,6 +571,7 @@ PIXEL_GAME_HTML = """
            background:radial-gradient(circle at 35% 30%,#d98a74,#AA5D4C); box-shadow:0 6px 16px rgba(0,0,0,.5); }
     #act:active { transform:scale(.94); }
 
+    /* 作品視窗：不隨畫面縮放，手機上也維持清楚大小 */
     #rpg-modal { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
                  width:min(570px, calc(100vw - 16px)); max-height:calc(100vh - 12px); overflow:auto;
                  box-sizing:border-box; background:linear-gradient(145deg,rgba(47,62,74,.98),rgba(27,38,48,.98));
@@ -883,6 +668,7 @@ const player = { x: 330, y: mode === 'gallery' ? 440 : 400, speed: 3.2, dir: 'up
 const keys = {};
 let target = null, nearIdx = -1, isModalOpen = false, pendingOpen = -1;
 
+/* ---------- 響應式版面：依 iframe 寬度縮放，觸控裝置顯示控制鍵 ---------- */
 const isTouch = (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
 let S = 1, K = 1, lastH = 0;
 function layout() {
@@ -904,12 +690,13 @@ function layout() {
     try { window.frameElement.style.setProperty('height', total + 'px', 'important'); } catch (e) {}
   }
   guide.innerHTML = needCtl
-    ? (mode === 'gallery' ? '🚶 點地面或按下方按鈕移動 ｜ 點掛畫鑑賞' : '🏛️ 接待大廳 ｜ 請於上方搜尋或點選名家')
-    : (mode === 'gallery' ? '🚶 方向鍵 / WASD 或點擊地面移動 ｜ 走近掛畫按空白鍵' : '🏛️ 接待大廳 ｜ 請於上方搜尋或點選名家（先點一下畫面）');
+    ? (mode === 'gallery' ? '🚶 點地面或按下方按鈕移動 ｜ 點掛畫鑑賞' : '🏛️ 接待大廳 ｜ 請於上方選擇藝術家')
+    : (mode === 'gallery' ? '🚶 方向鍵 / WASD 或點擊地面移動 ｜ 走近掛畫按空白鍵' : '🏛️ 接待大廳 ｜ 請於上方選擇藝術家（先點一下畫面）');
 }
 window.addEventListener('resize', layout);
 layout();
 
+/* ---------- 小工具 ---------- */
 function rr(x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
   ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
@@ -924,6 +711,7 @@ function ell(x, y, rx, ry, color) {
 function P(y, bx) { return 330 + (bx - 330) * (y - VPY) / (H - VPY); }
 function hash(n) { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); }
 
+/* ---------- 牆面 ---------- */
 function drawWall() {
   ctx.fillStyle = lg(0, 0, 0, WALL, [[0, T.wallTop], [1, T.wallBot]]); ctx.fillRect(0, 0, W, WALL);
   ctx.fillStyle = 'rgba(255,255,255,.035)';
@@ -937,6 +725,7 @@ function drawWall() {
   ctx.fillStyle = lg(0, 180, 0, 190, [[0, '#10181f'], [1, '#222f3a']]); ctx.fillRect(0, 180, W, 10);
 }
 
+/* ---------- 地板 ---------- */
 function quad(y1, y2, bx1, bx2, fill) {
   ctx.beginPath(); ctx.moveTo(P(y1, bx1), y1); ctx.lineTo(P(y1, bx2), y1);
   ctx.lineTo(P(y2, bx2), y2); ctx.lineTo(P(y2, bx1), y2); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
@@ -972,6 +761,7 @@ function drawRug() {
   });
 }
 
+/* ---------- 擺設 ---------- */
 function column(cx) {
   const w = 40, top = 26, bot = 186;
   ell(cx + 8, bot + 10, 36, 8, 'rgba(0,0,0,.3)');
@@ -1083,6 +873,7 @@ function chandelier(t) {
   ell(330, 72, 5, 6, '#e0bf6c');
 }
 
+/* ---------- 紳士 ---------- */
 function drawPlayer() {
   const s = (0.7 + 0.4 * (player.y - 215) / (H - 215)) * 1.2;
   const sw = player.moving ? Math.sin(player.walkFrame) : 0;
@@ -1105,6 +896,7 @@ function drawPlayer() {
   ctx.restore();
 }
 
+/* ---------- 灰塵光點、暗角、底部標示 ---------- */
 const dust = Array.from({ length: 30 }, (_, i) => ({ x: hash(i) * W, y: hash(i + 50) * 400, v: 0.1 + hash(i + 9) * 0.25, r: 0.8 + hash(i + 3) * 1.4 }));
 function drawDust() {
   dust.forEach(d => { d.y += d.v * 0.3; d.x += Math.sin((d.y + d.r * 50) / 40) * 0.15; if (d.y > 480) d.y = 20;
@@ -1124,6 +916,7 @@ function hud(text) {
   ctx.fillText(text, 330, 508 - h / 2 + 0.5);
 }
 
+/* ---------- 互動 ---------- */
 function showArt(i) {
   const a = arts[i];
   document.getElementById('modal-img').src = a.final_src;
@@ -1153,6 +946,7 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
+/* 螢幕方向鍵與鑑賞鍵（觸控） */
 [['b-up', 'arrowup'], ['b-down', 'arrowdown'], ['b-left', 'arrowleft'], ['b-right', 'arrowright']].forEach(p => {
   const el = document.getElementById(p[0]);
   const on = e => { e.preventDefault(); keys[p[1]] = true; el.classList.add('on'); };
@@ -1162,6 +956,7 @@ window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 });
 document.getElementById('act').addEventListener('pointerdown', e => { e.preventDefault(); doAction(); });
 
+/* 點擊 / 觸控：點地面走過去；點掛畫則走到畫前並自動開啟 */
 box.addEventListener('pointerdown', e => {
   window.focus(); document.body.focus();
   const r = canvas.getBoundingClientRect();
@@ -1224,7 +1019,7 @@ function loop(t) {
   else { items.push({ y: 250, f: () => plant(100, 250) }); items.push({ y: 250, f: () => plant(560, 250) }); }
   items.sort((a, b) => a.y - b.y).forEach(o => o.f());
   drawDust(); vignette();
-  if (mode === 'lobby') hud(K > 1.2 ? '✨ 請於上方搜尋或點選名家 ✨' : '✨ 請於上方搜尋藝術家，或點選名家標籤開啟專屬展廳 ✨');
+  if (mode === 'lobby') hud(K > 1.2 ? '✨ 請於上方選擇藝術家 ✨' : '✨ 請於上方選擇一位藝術家，開啟專屬展廳 ✨');
   else hud((currentArtist.icon || '') + ' 【' + currentArtist.matched_name + '】專屬展廳');
   requestAnimationFrame(loop);
 }
@@ -1234,69 +1029,44 @@ requestAnimationFrame(loop);
 </html>
 """
 
-game_html = (PIXEL_GAME_HTML
-             .replace("__MODE__", mode_str)
-             .replace("__ARTIST__", exhibit_json))
+if sel:
+    a = ARTISTS_DATABASE[sel]
+    exhibit = {
+        "matched_name": sel, "icon": a["icon"], "period": a["period"], "quote": a["quote"],
+        "artworks": [{"name": w["name"], "desc": w["desc"], "final_src": w["src"]} for w in WORKS if w["artist"] == sel],
+    }
+    mode_str, exhibit_json = "gallery", json.dumps(exhibit, ensure_ascii=False)
+else:
+    mode_str, exhibit_json = "lobby", "{}"
+
+game_html = PIXEL_GAME_HTML.replace("__MODE__", mode_str).replace("__ARTIST__", exhibit_json)
+
+st.markdown(
+    '<div id="immersive" class="anchor"></div>'
+    '<div class="sec"><div class="eyebrow">Immersive Walk</div>'
+    '<div class="sec-title">虛擬漫遊</div>'
+    '<p class="sec-sub">以像素導覽走進展廳。電腦可用方向鍵或 WASD 移動，走近掛畫按空白鍵；手機與平板可直接點擊地面，或使用畫面下方的按鈕。'
+    + ('' if sel else '請先於上方選擇一位藝術家，即可進入他的專屬展廳。') + '</p></div>',
+    unsafe_allow_html=True,
+)
+st.write("")
+components.html(game_html, height=540)
 
 # ============================================================
-# 8. 主內容：左遊戲、右資訊
+# 9. 關於我們與頁尾
 # ============================================================
-section_title("展廳漫遊", "電腦用方向鍵 / WASD，手機與平板可點擊地面或使用下方按鈕", anchor="gallery")
-
-col_game, col_info = st.columns([3, 2], gap="large")
-
-with col_game:
-    if is_in_gallery:
-        st.subheader(f"🏛️ 【{target_artist_data['matched_name']}】專屬古典展廳")
-        st.caption("漫步於展廳中，走近牆上的掛畫（或直接點選掛畫），鑑賞真實館藏代表作！")
-    else:
-        st.subheader("🛋️ 古典接待大廳 (Grand Entrance Lobby)")
-        st.caption("紳士漫步於古典大廳中；請於上方搜尋或點選名家標籤以開啟專屬展廳！")
-
-    components.html(game_html, height=540)
-
-with col_info:
-    if is_in_gallery:
-        st.subheader(f"🖼️ 【{target_artist_data['matched_name']}】代表作全覽")
-
-        artworks = target_artist_data.get("artworks", [])
-        if artworks:
-            art_tabs = st.tabs([art["name"].split(' ')[0] for art in artworks])
-            for i, tab in enumerate(art_tabs):
-                with tab:
-                    art = artworks[i]
-                    st.markdown(
-                        f'<div class="artwork-card"><img src="{art["final_src"]}" referrerpolicy="no-referrer">'
-                        f'<div class="t">{art["name"]}</div><div class="d">{art["desc"]}</div></div>',
-                        unsafe_allow_html=True
-                    )
-
-        st.markdown(f"### {target_artist_data['title']}")
-        st.info(f"🏷️ **身份地位：** {target_artist_data['identity']}")
-
-        tab_bio, tab_detail = st.tabs(["📜 深度生命脈絡與轉折", "🎨 傳世代表作解析與媒材"])
-        with tab_bio:
-            st.markdown(target_artist_data["extract"])
-            st.markdown(f"[🔗 前往維基百科閱讀權威典藏文獻]({target_artist_data['link']})")
-        with tab_detail:
-            st.markdown(target_artist_data["representative"])
-            st.divider()
-            st.markdown(f"""
-⏳ **活躍年代：** {target_artist_data['period']}  
-🎨 **主要媒材：** {target_artist_data.get('category', '油畫 / 雕塑')}
-""")
-    else:
-        st.subheader("🏛️ 美術館迎賓服務處")
-        st.markdown("""
-### 歡迎光臨跨時代數位美術館！
-本館典藏文藝復興、印象派至現代主義之劃時代藝術大師與雕塑家。
-
-#### 🎫 參觀動線說明：
-1. **領取展覽門票**：請於上方 **「搜尋藝術家」** 輸入人名，或直接點選 **「熱門名家標籤」** 或流派名錄。
-2. **啟程漫遊專屬展廳**：領取門票後，左側畫面將開啟該藝術家的**專屬展廳**，牆上掛滿他的代表作！
-3. **深度互動鑑賞**：走近掛畫並按下 **【空白鍵】**（手機、平板可直接點選掛畫或按「鑑賞」鍵），即可放大鑑賞作品並同步解鎖其生平脈絡。
-""")
-        st.info("💡 試著從上方「依藝術流派瀏覽」挑選任意大師（如：**拉斐爾**、**林布蘭**、**草間彌生**、**葛飾北齋**），立即開啟專屬展廳！")
-
-# 9. 頁尾
-render_footer()
+st.markdown(
+    '<div id="about" class="anchor"></div>'
+    '<div class="sec"><div class="eyebrow">About</div><div class="sec-title">關於我們</div></div>'
+    '<div class="about">'
+    '<div><p style="color:#1A1A1A;font-family:var(--serif);font-size:1.25rem;line-height:1.7;">'
+    '讓經典作品與創作者的生命故事，在同一個空間裡相遇。</p></div>'
+    '<div><p>本平台為教學與研究用途之數位藝術圖譜，結合作品展示、生命歷程與互動式虛擬展廳，讓使用者能以更貼近實體美術館的方式認識藝術家。</p>'
+    '<p>作品圖片與文字資料參考自維基百科與維基共享資源（Wikimedia Commons），僅供學習與非商業用途。</p></div>'
+    '</div>'
+    '<div class="site-footer"><div class="in">'
+    '<div><div class="b">Art Museum</div><p>跨時代全球藝術家作品與生命歷程互動圖譜<br>© 2026 All rights reserved.</p></div>'
+    '<div><a href="#exhibition">展覽</a><a href="#collection">作品集</a><a href="#immersive">虛擬漫遊</a><a href="#about">關於我們</a></div>'
+    '</div></div>',
+    unsafe_allow_html=True,
+)
