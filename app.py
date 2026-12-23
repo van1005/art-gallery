@@ -34,19 +34,19 @@ def resolve_local_image(keywords: tuple, fallback_url: str) -> str:
     return fallback_url
 
 # ============================================================
-# 2. 全站樣式：鎖定淺色高對比、實體四格導覽、保護圖示
+# 2. 全站樣式：美術館柔光紙感背景、毛玻璃卡片、淺色高對比
 # ============================================================
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Noto+Serif+TC:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 
 :root {
-  --bg: #EFECE6;
-  --band: #E6E2DA;
-  --card: #FAF9F5;
+  --bg: #EDEAE2;
+  --band: #E4DFD5;
+  --card: rgba(250, 249, 245, 0.88);
   --ink: #1A1A1A;
   --ink-2: #3D3C38;
   --mute: #6E6C66;
-  --line: #D4CFC5;
+  --line: rgba(26, 26, 26, 0.12);
   --accent: #8C3B2E;
   --accent-soft: rgba(140, 59, 46, 0.12);
   --pad: clamp(20px, 5vw, 72px);
@@ -65,9 +65,15 @@ CSS = """
 }
 header { background: transparent !important; height: 0 !important; }
 
-/* 全站背景與基礎文字 */
+/* 全站背景：美術館柔光紙感（暖光暈＋微細宣紙紋理） */
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
-  background: var(--bg) !important;
+  background-color: #EDEAE2 !important;
+  background-image:
+    radial-gradient(at 12% 10%, rgba(255, 252, 245, 0.85) 0px, transparent 50%),
+    radial-gradient(at 88% 8%, rgba(214, 205, 189, 0.55) 0px, transparent 48%),
+    radial-gradient(at 50% 90%, rgba(226, 218, 204, 0.45) 0px, transparent 55%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E") !important;
+  background-attachment: fixed !important;
   color: var(--ink) !important;
   font-family: var(--sans) !important;
   overflow-x: hidden;
@@ -89,10 +95,12 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   font-style: normal !important;
 }
 
-/* 頂部品牌列 */
+/* 頂部品牌列（微微透光毛玻璃） */
 .top-brand {
   width: 100vw; position: relative; left: 50%; margin-left: -50vw;
-  background: rgba(239, 236, 230, 0.96);
+  background: rgba(237, 234, 226, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
   padding: 18px var(--pad);
   box-sizing: border-box;
@@ -135,8 +143,13 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 10px;
 }
 .stat-card {
-  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  background: var(--card);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(26, 26, 26, 0.08);
+  border-radius: 12px;
   padding: 16px 20px;
+  box-shadow: 0 6px 20px rgba(26, 26, 26, 0.04);
 }
 .stat-card .n {
   font-family: var(--serif) !important; font-size: 1.8rem; font-weight: 700; color: var(--ink);
@@ -150,14 +163,16 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 }
 .sec-p { font-size: 1.02rem; color: var(--ink-2); margin: 0 0 20px 0; line-height: 1.7; }
 
-/* 卡片樣式 */
+/* 卡片樣式（微透光毛玻璃，與紙感背景自然融合） */
 .ui-card {
   background: var(--card);
-  border: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(26, 26, 26, 0.08);
   border-radius: 14px;
   padding: 24px 26px;
   margin-bottom: 16px;
-  box-shadow: 0 4px 16px rgba(26, 26, 26, 0.04);
+  box-shadow: 0 8px 24px rgba(26, 26, 26, 0.05);
 }
 .ui-card h3 {
   font-family: var(--serif) !important; font-size: 1.38rem !important;
@@ -194,7 +209,7 @@ input, textarea,
 div[data-baseweb="input"] > div,
 div[data-baseweb="textarea"] > div,
 div[data-baseweb="select"] > div {
-  background-color: #FFFFFF !important;
+  background-color: rgba(255, 255, 255, 0.94) !important;
   color: var(--ink) !important;
   border-color: var(--line) !important;
   border-radius: 8px !important;
@@ -204,9 +219,9 @@ div[data-baseweb="select"] div {
   color: var(--ink) !important;
 }
 
-/* 按鈕樣式（清楚高對比，解決未選中隱形問題） */
+/* 按鈕樣式 */
 .stButton > button {
-  background: var(--card) !important;
+  background: rgba(250, 249, 245, 0.92) !important;
   color: var(--ink) !important;
   border: 1px solid #B8B2A6 !important;
   border-radius: 10px !important;
@@ -239,12 +254,13 @@ div[data-baseweb="select"] div {
 /* Expander 展開區塊 */
 [data-testid="stExpander"] {
   background: var(--card) !important;
+  backdrop-filter: blur(8px) !important;
   border: 1px solid var(--line) !important;
   border-radius: 10px !important;
   overflow: hidden;
 }
 [data-testid="stExpander"] summary {
-  background: #F2EFE9 !important;
+  background: rgba(242, 239, 233, 0.9) !important;
   color: var(--ink) !important;
   padding: 10px 16px !important;
 }
@@ -255,7 +271,7 @@ div[data-baseweb="select"] div {
   margin: 0 !important;
 }
 [data-testid="stExpanderDetails"] {
-  background: var(--card) !important;
+  background: rgba(250, 249, 245, 0.92) !important;
   color: var(--ink) !important;
   padding: 14px 18px !important;
 }
@@ -270,12 +286,12 @@ div[data-baseweb="select"] div {
 
 /* 估價結果框 */
 .price-box {
-  background: var(--ink);
+  background: linear-gradient(145deg, #242321 0%, #161514 100%);
   color: #FAF9F5;
   border-radius: 14px;
   padding: 32px 26px;
   text-align: center;
-  box-shadow: 0 12px 28px rgba(26, 26, 26, 0.14);
+  box-shadow: 0 14px 32px rgba(26, 26, 26, 0.18);
 }
 .price-box .lbl { font-size: .92rem; letter-spacing: .16em; color: #CFCDC6; }
 .price-box .num {
